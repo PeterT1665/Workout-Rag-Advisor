@@ -6,6 +6,7 @@ import { currentUser } from './sync'
 import type { CardStats } from '../components/PlayerCard'
 import type { Profile } from './profile'
 import type { Socials } from './socials'
+import type { Recent } from './recent'
 import { t } from '../i18n'
 
 export type TeamProfile = {
@@ -15,6 +16,7 @@ export type TeamProfile = {
   streak: number; best_streak: number; trained_today: boolean; last_active: string | null
   socials?: Socials | null // migration 0014; friends only, like the rest
   showcase?: { k: string; v: string }[] | null // migration 0015: the stats a player picked to show, friends only
+  recent?: Partial<Recent> | null // migration 0016: this week's sessions and latest matches, friends only
 }
 export type FoundPlayer = { user_id: string; username: string; display_name: string; number: number; avatar_path: string | null; friendship: 'friends' | 'requested' | 'asked-you' | null }
 export type FriendRequest = { user_id: string; username: string; display_name: string; number: number; avatar_path: string | null; incoming: boolean }
@@ -79,6 +81,16 @@ export async function publishShowcase(items: { k: string; v: string }[]): Promis
     const sb = await supabase()
     const id = await me()
     const { error } = await sb.from('profiles').update({ showcase: items }).eq('user_id', id)
+    return !error
+  } catch { return false }
+}
+
+// This week's sessions and your latest matches, for "See full profile". False before migration 0016 (the card works without it).
+export async function publishRecent(recent: Recent): Promise<boolean> {
+  try {
+    const sb = await supabase()
+    const id = await me()
+    const { error } = await sb.from('profiles').update({ recent }).eq('user_id', id)
     return !error
   } catch { return false }
 }

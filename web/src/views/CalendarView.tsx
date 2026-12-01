@@ -9,6 +9,7 @@ import { drawShare, sharePicture, type Look } from '../lib/share'
 import { matchShare, ratingShare, sessionShare, type ShareItem } from '../lib/shareStats'
 import { loadImage, setDayPhoto, useDayPhotos } from '../lib/dayPhotos'
 import { CropSheet } from '../components/CropSheet'
+import { FlipPhotoCard, PhotoFace } from '../components/SessionCard'
 import type { HistoryEntry } from '../lib/storage'
 import { locale, t } from '../i18n'
 
@@ -185,33 +186,48 @@ export function CalendarView({ history, matches, streak, onBack }: { history: Hi
   )
 }
 
+// A day: each session (or game, or rating session) is a square card with the day's photo, darkened; tap turns it over to
+// the log. Two sessions, two cards side by side (swipe).
 function DayDetail({ day, items, photo, kept, trained, onBack, onShare }: { day: string; items: ShareItem[]; photo?: string; kept: boolean; trained: boolean; onBack: () => void; onShare: (i: ShareItem) => void }) {
+  const many = items.length > 1
   return (
     <div className="overflow-y-auto p-4">
       <div className="flex items-center gap-2">
         <button onClick={onBack} aria-label={t('Back')} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-lg active:scale-95">‹</button>
-        <p className="m-0 font-semibold first-letter:uppercase">{longDate(day)}</p>
+        <p className="m-0 min-w-0 flex-1 font-semibold first-letter:uppercase">{longDate(day)}</p>
+        {many && <span className="shrink-0 text-xs text-white/55">{t('{n} sessions · swipe', { n: items.length })}</span>}
       </div>
+      {!items.length && <p className="m-0 mt-3 rounded-[18px] bg-white/[.06] p-4 text-sm text-white/70">{kept ? t('Rest day: the plan said rest, so it counts.') : t('Nothing logged this day.')}</p>}
+      {!!items.length && (
+        <ul className={`m-0 mt-3 list-none p-0 ${many ? '-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]' : ''}`}>
+          {items.map((it, i) => (
+            <li key={i} className={many ? 'w-[86%] shrink-0 snap-center' : ''}>
+              <FlipPhotoCard label={it.title}
+                front={<PhotoFace kind={it.kind} photo={photo} title={it.title} sub={it.stats.slice(0, 2).map((s) => `${s.label} ${s.value}`).join(' · ')} />}
+                back={<>
+                  <p className="m-0 pr-9 font-display text-lg uppercase leading-tight">{it.title}</p>
+                  <dl className="m-0 mt-3 flex flex-col gap-1.5">
+                    {it.stats.map((s) => (
+                      <div key={s.label} className="flex items-baseline justify-between gap-3 border-b border-white/10 pb-1.5">
+                        <dt className="text-sm text-white/65">{s.label}</dt>
+                        <dd className="m-0 font-display text-base tabular-nums">{s.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {it.stats.some((s) => s.label === t('Calories')) && <p className="m-0 mt-2 text-[11px] text-white/50">{t('Calories are an estimate. Watches usually read lifting higher: they use heart rate, which stays up between sets.')}</p>}
+                  <button onClick={() => onShare(it)} className="mt-3 min-h-10 w-full rounded-full bg-white font-display text-xs uppercase tracking-wide text-black active:scale-95">{t('Share')}</button>
+                </>} />
+            </li>
+          ))}
+        </ul>
+      )}
       {(trained || photo) && (
-        <label className="relative mt-3 block aspect-[4/3] cursor-pointer overflow-hidden rounded-[24px] bg-white/[.06]">
-          {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-sm font-semibold text-white/60">{t('Add a photo of this day')}</span>}
-          {photo && <span className="absolute right-2.5 bottom-2.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-semibold backdrop-blur">{t('Change photo')}</span>}
+        <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-white/10 text-sm font-semibold active:scale-[0.98]">
+          {photo ? t('Change photo') : t('Add a photo of this day')}
           <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void setDayPhoto(day, f) }} />
         </label>
       )}
-      {!items.length && <p className="m-0 mt-3 rounded-[18px] bg-white/[.06] p-4 text-sm text-white/70">{kept ? t('Rest day: the plan said rest, so it counts.') : t('Nothing logged this day.')}</p>}
-      {items.some((it) => it.stats.some((s) => s.label === t('Calories'))) && <p className="m-0 mt-2 text-xs text-white/50">{t('Calories are an estimate. Watches usually read lifting higher: they use heart rate, which stays up between sets.')}</p>}
-      <div className="mt-3 flex flex-col gap-2">
-        {items.map((it, i) => (
-          <div key={i} className="flex items-center gap-3 rounded-[18px] bg-white/[.06] p-3.5">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{it.title}</span>
-              <span className="block truncate text-xs text-white/60">{it.stats.map((s) => `${s.label} ${s.value}`).join(' · ')}</span>
-            </span>
-            <button onClick={() => onShare(it)} className="min-h-10 shrink-0 rounded-full bg-white px-4 font-display text-xs uppercase tracking-wide text-black active:scale-95">{t('Share')}</button>
-          </div>
-        ))}
-      </div>
+      {!!items.length && <p className="m-0 mt-2 text-center text-xs text-white/45">{t('Tap a card to see the log.')}</p>}
     </div>
   )
 }

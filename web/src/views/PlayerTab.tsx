@@ -10,7 +10,9 @@ import { setProfile, useProfile } from '../lib/profile'
 import { useState } from 'react'
 import { deleteHistory, loadHistory, type HistoryEntry } from '../lib/storage'
 import { counts, minFor } from '../lib/streak'
-import { KINDS, WeekChart, kindOf } from '../components/WeekChart'
+import { WeekChart, kindOf } from '../components/WeekChart'
+import { PhotoFace } from '../components/SessionCard'
+import { useDayPhotos } from '../lib/dayPhotos'
 import { locale, t } from '../i18n'
 import { load, save } from '../lib/storage'
 import { loadMatches, resultOf, resultStreaks, type MatchReview } from '../lib/match'
@@ -32,8 +34,8 @@ export function PlayerTab({ wide = false, onTestDay, onMatch }: { wide?: boolean
   const setSide = (v: Side) => { setSideState(v); save('performance:side', v) }
   return (
     <main className={wide ? 'px-10 pt-10 pb-12' : 'mx-auto max-w-xl px-4 pt-[max(20px,var(--sat))] pb-32'}>
-      <Title>{t('Record')}</Title>
-      <div role="tablist" aria-label={t('Record')} className="mt-3 grid grid-cols-2 rounded-full bg-surface p-1">
+      <Title>{t('Profile')}</Title>
+      <div role="tablist" aria-label={t('Profile')} className="mt-3 grid grid-cols-2 rounded-full bg-surface p-1">
         {([['player', t('Player')], ['matches', t('Matches')]] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={side === id} onClick={() => setSide(id)}
             className={`min-h-10 rounded-full font-display text-sm uppercase transition-colors duration-150 ${side === id ? 'bg-red text-on-red' : 'text-muted'}`}>{label}</button>
@@ -103,11 +105,14 @@ function PlayerSide({ wide, onTestDay }: { wide: boolean; onTestDay?: () => void
   const [cropping, setCropping] = useState<Blob | null>(null)
   const [guide, setGuide] = useState(false)
   const [openEntry, setOpenEntry] = useState<HistoryEntry | null>(null)
+  const [full, setFull] = useState(false)
+  const photos = useDayPhotos()
   const all = loadHistory()
   const history = all.slice().reverse()
   const remove = (h: HistoryEntry) => {
     if (!confirm(t('Delete "{title}" ({date}, {n} min) from your log?', { title: t(h.title), date: fmtDate(h.date), n: h.minutes }))) return
     deleteHistory(h)
+    setOpenEntry(null)
     setVersion((v) => v + 1)
   }
   return (
@@ -145,26 +150,52 @@ function PlayerSide({ wide, onTestDay }: { wide: boolean; onTestDay?: () => void
       <SectionHead title={t('Training log')} />
       {history.length === 0
         ? <Panel><p className="m-0 text-muted">{t('No sessions yet.')}</p></Panel>
-        : <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {history.slice(0, 20).map((h, i) => (
-              <li key={`${h.date}-${h.id}-${i}`} className={`flex items-center justify-between gap-1 rounded-[16px] bg-surface pr-2 ${!counts(h) ? 'opacity-60' : ''}`}>
-                <button onClick={() => setOpenEntry(h)} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:opacity-70">
-                <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: KINDS.find((k) => k.id === kindOf(h))!.color }} aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{t(h.title)}</span>
-                  <span className="text-sm text-muted">{fmtDate(h.date)} · {t('{n} min', { n: h.minutes })}{h.rpe ? ` · ${t('effort {n}', { n: h.effort ?? h.rpe })}` : ''}{h.lifts?.length ? ` · ${h.lifts.length === 1 ? t('1 lift') : t('{n} lifts', { n: h.lifts.length })}` : ''}{h.sore?.length ? ` · ${t('sore: {list}', { list: h.sore.map((x) => t(x)).join(', ').toLowerCase() })}` : ''}</span>
-                  {!counts(h) && <span className="mt-1 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted">{t("Under {n} min: doesn't count", { n: minFor(h.type) })}</span>}
-                </span>
-                {h.load ? <span className="shrink-0 text-right"><span className="block font-display text-lg leading-none">{h.load}</span><span className="text-xs text-muted">{t('load')}</span></span> : null}
+        : <TrainingLog history={history} photos={photos} full={full} onOpen={setOpenEntry} />}
+      {history.length > LOG_PREVIEW && (
+        <button onClick={() => setFull((f) => !f)} aria-expanded={full}
+          className="mt-3 flex min-h-12 w-full items-center justify-between rounded-[16px] bg-surface px-4 text-left text-sm font-semibold active:scale-[0.99]">
+          {full ? t('Show less') : t('Full history ({n} sessions)', { n: history.length })}
+          <span aria-hidden="true" className={`text-muted transition-transform ${full ? 'rotate-180' : ''}`}>⌄</span>
+        </button>
+      )}
+      {openEntry && <SessionSheet entry={openEntry} date={fmtDate(openEntry.date)} onClose={() => setOpenEntry(null)} onDelete={() => remove(openEntry)} onSaved={() => { setOpenEntry(null); setVersion((v) => v + 1) }} />}
+      </div>
+      </div>
+    </>
+  )
+}
+
+const LOG_PREVIEW = 4
+const monthOf = (iso: string) => { const [y, m] = iso.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }) }
+
+// The training log as square photo cards (the day's photo, darkened). The latest few; Full history shows them all, by month.
+function TrainingLog({ history, photos, full, onOpen }: { history: HistoryEntry[]; photos: Record<string, string>; full: boolean; onOpen: (h: HistoryEntry) => void }) {
+  const shown = full ? history : history.slice(0, LOG_PREVIEW)
+  const groups: [string, HistoryEntry[]][] = []
+  for (const h of shown) {
+    const m = full ? monthOf(h.date) : ''
+    if (groups.length && groups[groups.length - 1][0] === m) groups[groups.length - 1][1].push(h)
+    else groups.push([m, [h]])
+  }
+  return (
+    <>
+      {groups.map(([m, list]) => (
+        <section key={m || 'latest'} aria-label={m || undefined}>
+          {m && <h3 className="mt-4 mb-2 text-sm font-semibold text-muted first-letter:uppercase">{m}</h3>}
+          <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
+            {list.map((h, i) => (
+              <li key={`${h.date}-${h.id}-${i}`}>
+                <button onClick={() => onOpen(h)} className="block w-full active:scale-[0.98]" aria-label={`${t(h.title)}, ${fmtDate(h.date)}`}>
+                  <PhotoFace kind={kindOf(h)} photo={photos[h.date]} title={t(h.title)} dim={!counts(h)}
+                    sub={`${fmtDate(h.date)} · ${t('{n} min', { n: h.minutes })}${h.load ? ` · ${t('load')} ${h.load}` : ''}`}>
+                    {!counts(h) && <span className="absolute top-3 right-2.5 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold">{t("Under {n} min: doesn't count", { n: minFor(h.type) })}</span>}
+                  </PhotoFace>
                 </button>
-                <button onClick={() => remove(h)} aria-label={t('Delete {title} on {date}', { title: t(h.title), date: fmtDate(h.date) })}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm text-muted active:bg-surface-2">✕</button>
               </li>
             ))}
-          </ul>}
-      {openEntry && <SessionSheet entry={openEntry} date={fmtDate(openEntry.date)} onClose={() => setOpenEntry(null)} onSaved={() => { setOpenEntry(null); setVersion((v) => v + 1) }} />}
-      </div>
-      </div>
+          </ul>
+        </section>
+      ))}
     </>
   )
 }

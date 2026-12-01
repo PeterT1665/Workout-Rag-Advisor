@@ -17,7 +17,8 @@ import { TestDay } from './views/TestDay'
 import { Invite } from './views/Invite'
 import { CoachView } from './views/CoachView'
 import { TeamView } from './views/TeamView'
-import { publishShowcase, publishStats } from './lib/team'
+import { publishRecent, publishShowcase, publishStats } from './lib/team'
+import { recentOf } from './lib/recent'
 import { cancelRest, refreshPush, scheduleRest } from './lib/push'
 import { syncEnabled } from './lib/sync'
 import { cardStatsFor } from './lib/cardStats'
@@ -247,6 +248,7 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
       void publishStats(me, { card, rating: card ? overall(card, me.positions) : null, streak: streak.days, trainedToday: streak.today })
       // the stats the player picked to show friends (values come from what the app logged)
       if (me.showcase) void publishShowcase(resolveShowcase(me.showcase, loadHistory(), loadMatches(), me))
+      void publishRecent(recentOf(loadHistory(), loadMatches())) // "See full profile": this week and latest matches
     }
     publish()
     const every = setInterval(() => { if (document.visibilityState === 'visible') publish() }, 180000)

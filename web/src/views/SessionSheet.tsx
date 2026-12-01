@@ -11,7 +11,7 @@ import { NO_COUNTS, TallyBox, countsOf, kindsOf, tallyOf, type Kinds } from './F
 import { t } from '../i18n'
 
 // One logged session: minutes, effort, load, and every set. Sets and effort can be added or fixed later.
-export function SessionSheet({ entry, date, onClose, onSaved }: { entry: HistoryEntry; date: string; onClose: () => void; onSaved: () => void }) {
+export function SessionSheet({ entry, date, onClose, onSaved, onDelete }: { entry: HistoryEntry; date: string; onClose: () => void; onSaved: () => void; onDelete?: () => void }) {
   const all = loadHistory()
   const at = all.findIndex((x) => x === entry || (x.date === entry.date && x.id === entry.id && x.minutes === entry.minutes && x.title === entry.title))
   const prior = bestsFrom(all.slice(0, Math.max(0, at)), entry.bw)
@@ -67,6 +67,7 @@ export function SessionSheet({ entry, date, onClose, onSaved }: { entry: History
             </Button>
           )}
           <Button block variant="ghost" className="mt-2" onClick={onClose}>{t('Close')}</Button>
+          {onDelete && <button onClick={onDelete} className="mt-1 min-h-11 w-full text-sm font-semibold text-muted">{t('Delete from log')}</button>}
         </>
       ) : (
         <>

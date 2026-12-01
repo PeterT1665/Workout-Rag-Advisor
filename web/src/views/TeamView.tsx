@@ -3,7 +3,10 @@ import { SocialButtons, SocialsSheet } from '../components/SocialsSheet'
 import { ShowcaseSheet } from '../components/ShowcaseSheet'
 import { showcaseLabel } from '../lib/showcase'
 import { SOCIALS, hasSocials } from '../lib/socials'
-import { Button, Title } from '../components/ui'
+import { Button, SectionHead, Title } from '../components/ui'
+import { motion, useReducedMotion } from 'motion/react'
+import { WeekChart } from '../components/WeekChart'
+import { weekEntries } from '../lib/recent'
 import { FlameIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { CropSheet } from '../components/CropSheet'
@@ -18,7 +21,7 @@ import {
   leaderboard, myTeamProfile, removeFriend, setAvatar, type FoundPlayer, type FriendRequest, type TeamProfile,
 } from '../lib/team'
 import type { Streak } from '../lib/streak'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
 
 // Team: add friends by username + shirt number, accept requests, and a friends leaderboard (streak, then rating).
 // Signed-in players only; guests see themselves and an invitation to make an account.
@@ -29,7 +32,7 @@ export function TeamView({ streak, onSignUp, onSignIn, onInvite }: { streak: Str
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-xl px-4 pt-[max(20px,var(--sat))] pb-32">
-      <Title>{t('Team')}</Title>
+      <Title>{t('Friends')}</Title>
       {children}
     </main>
   )
@@ -46,7 +49,7 @@ function TeamGuest({ streak, onSignUp, onSignIn }: { streak: Streak; onSignUp?: 
       </section>
       <section className="mt-4 rounded-[24px] bg-surface p-4">
         <h2 className="m-0 font-display text-base uppercase">{t('Play with friends')}</h2>
-        <p className="m-0 mt-1 text-sm text-muted">{t('Team needs an account: pick a username, then find friends by username and shirt number.')}</p>
+        <p className="m-0 mt-1 text-sm text-muted">{t('Friends needs an account: pick a username, then find friends by username and shirt number.')}</p>
         {onSignIn && <Button block className="mt-3" onClick={onSignIn}>{t('Sign in')}</Button>}
         {onSignUp && <button onClick={onSignUp} className="mt-2 min-h-11 w-full text-sm font-semibold text-muted">{t('New here? Create an account')}</button>}
       </section>
@@ -93,7 +96,7 @@ function TeamSignedIn({ streak, onInvite }: { streak: Streak; onInvite?: () => v
   }, [refresh])
 
   if (mine === undefined) return <Shell><TeamSkeleton /></Shell>
-  if (offline && !mine) return <Shell><p className="mt-4 text-muted">{t("You're offline. Team needs a connection.")}</p></Shell>
+  if (offline && !mine) return <Shell><p className="mt-4 text-muted">{t("You're offline. Friends needs a connection.")}</p></Shell>
   if (!mine || renaming) {
     return (
       <Shell>
@@ -355,15 +358,40 @@ function AddFriend({ onChanged }: { onChanged: () => void }) {
   )
 }
 
-// A friend's player card, from what they published.
+// A friend's player card, from what they published. Tap the card to turn it over: "See full profile" shows their week and
+// their latest matches (same team: card details, full log and body come with Teams).
 function FriendSheet({ p, photo, you, onClose, onRemove }: { p: TeamProfile; photo?: string; you: boolean; onClose: () => void; onRemove: () => void }) {
   const profile: Profile = {
     name: p.display_name || p.username, number: p.number, positions: p.positions as Position[],
     foot: p.foot as Foot, accent: p.accent as Accent, idol: '',
   }
+  const [over, setOver] = useState(false)
+  const [full, setFull] = useState(false)
+  const reduce = useReducedMotion()
+  const hide = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' } as const
+  if (full) return (
+    <Sheet label={t("{name}'s profile", { name: profile.name })} onClose={onClose}>
+      <FriendProfile p={p} name={profile.name} onBack={() => setFull(false)} />
+    </Sheet>
+  )
   return (
     <Sheet label={`${profile.name}'s card`} onClose={onClose}>
-        <div className="mx-auto w-full max-w-[260px]"><PlayerCard p={profile} stats={p.card} photo={photo} /></div>
+        <div className="mx-auto w-full max-w-[260px] [perspective:1400px]">
+          <motion.div className="relative w-full [transform-style:preserve-3d]" initial={false} animate={{ rotateY: over ? 180 : 0 }}
+            transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 140, damping: 18, mass: 0.9 }}>
+            <button type="button" onClick={() => setOver(true)} aria-hidden={over} aria-label={t("Turn {name}'s card over", { name: profile.name })}
+              className="block w-full touch-manipulation select-none [-webkit-tap-highlight-color:transparent]" style={hide}>
+              <PlayerCard p={profile} stats={p.card} photo={photo} />
+            </button>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-[28px] bg-surface-2 p-5 text-center" style={{ ...hide, transform: 'rotateY(180deg)' }} aria-hidden={!over}>
+              <p className="m-0 font-display text-xl uppercase leading-tight">{profile.name}</p>
+              <p className="m-0 text-sm text-muted">@{p.username} · #{p.number}</p>
+              <Button block onClick={() => setFull(true)}>{t('See full profile')}</Button>
+              <button type="button" onClick={() => setOver(false)} className="min-h-10 text-sm font-semibold text-muted">{t('Back to the card')}</button>
+            </div>
+          </motion.div>
+        </div>
+        {!over && <p className="m-0 mt-2 text-center text-xs text-muted">{t('Tap the card for the full profile.')}</p>}
         <div className="mt-4 grid grid-cols-2 gap-2 text-center">
           <Stat label={t('Streak')} value={`${p.streak}`} />
           <Stat label={t('Best')} value={`${p.best_streak}`} />
@@ -385,6 +413,45 @@ function FriendSheet({ p, photo, you, onClose, onRemove }: { p: TeamProfile; pho
           <Button className="flex-1" onClick={onClose}>{t('Close')}</Button>
         </div>
     </Sheet>
+  )
+}
+
+const shortDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }) }
+
+// A friend's full profile: this week (the same chart as yours) and their latest matches.
+function FriendProfile({ p, name, onBack }: { p: TeamProfile; name: string; onBack: () => void }) {
+  const week = weekEntries(p.recent)
+  const matches = p.recent?.matches ?? []
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <button onClick={onBack} aria-label={t('Back')} className="grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-lg active:scale-95">‹</button>
+        <h2 className="m-0 min-w-0 flex-1 truncate font-display text-xl uppercase">{name}</h2>
+      </div>
+      <SectionHead title={t('This week')} />
+      {week.length ? <WeekChart history={week} /> : <p className="m-0 rounded-2xl bg-surface-2 p-4 text-sm text-muted">{t('No sessions this week yet.')}</p>}
+      <SectionHead title={t('Matches')} />
+      {matches.length ? (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {matches.map((m) => {
+            const r = Math.sign(m.us - m.them)
+            return (
+              <li key={m.d} className="flex items-center gap-3 rounded-[16px] bg-surface-2 py-3 pr-3 pl-4">
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full font-display text-sm ${r > 0 ? 'bg-[#12a150] text-white' : r < 0 ? 'bg-[#e2452b] text-white' : 'bg-surface'}`}>
+                  {r > 0 ? t('W|win') : r < 0 ? t('L|loss') : t('D|draw')}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold tabular-nums">{m.us}–{m.them}</span>
+                  <span className="text-sm text-muted">{shortDay(m.d)}{m.g || m.a ? ` · ${t('{g} G, {a} A', { g: m.g, a: m.a })}` : ''}</span>
+                </span>
+                <span className="font-display text-lg tabular-nums">{m.r.toFixed(1)}</span>
+              </li>
+            )
+          })}
+        </ul>
+      ) : <p className="m-0 rounded-2xl bg-surface-2 p-4 text-sm text-muted">{t('No matches reviewed yet.')}</p>}
+      <p className="m-0 mt-4 text-center text-xs text-muted">{t('Teammates will see more: card details, the full log and body. Coming with Teams.')}</p>
+    </>
   )
 }
 
