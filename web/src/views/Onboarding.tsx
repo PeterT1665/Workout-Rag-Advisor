@@ -305,7 +305,6 @@ export function Onboarding({ initial, initialGames = [], welcome = false, fresh 
             <label htmlFor="ob-idol" className="mt-6 block text-sm text-muted">{t('Role model (optional)')}</label>
             <input id="ob-idol" value={p.idol} onChange={(e) => set({ idol: e.target.value.slice(0, 40) })} placeholder={t('Your favourite player')}
               className="mt-1 block min-h-14 w-full rounded-2xl bg-surface px-4 text-lg text-ink placeholder:text-muted" />
-            <p className="m-0 mt-2 text-sm text-muted">{t('Signs your motivation quotes.')}</p>
           </Step>
         )}
       </div>

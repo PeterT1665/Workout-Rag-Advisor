@@ -18,7 +18,7 @@ export type Key = [t: number, pose: Pose]
 
 export type PropKind =
   | 'barbell' | 'barbell-back' | 'barbell-front' | 'barbell-hips' | 'dumbbell-hips' | 'dumbbells' | 'dumbbell-R' | 'kettlebell' | 'trapbar' | 'medball' | 'landmine'
-  | 'bench' | 'box' | 'bar' | 'wall' | 'cones' | 'hurdles' | 'hurdle' | 'incline' | 'cable' | 'handle' | 'post' | 'sofa' | 'table' | 'bike' | 'sled' | 'goal' | 'roller' | 'band' | 'step' | 'towel' | 'swissball' | 'rack'
+  | 'bench' | 'box' | 'bar' | 'wall' | 'cones' | 'cone' | 'hurdles' | 'hurdle' | 'incline' | 'cable' | 'handle' | 'post' | 'sofa' | 'table' | 'bike' | 'sled' | 'goal' | 'roller' | 'band' | 'step' | 'towel' | 'swissball' | 'rack'
 export type Prop = { kind: PropKind; at?: Vec; size?: Vec; yaw?: number; hand?: 'L' | 'R' } // hand: held in one hand (landmine); at: a landmine's pivot on the floor
 
 export type Move = {
@@ -35,6 +35,7 @@ export type Move = {
   flatFeet?: boolean // keep feet level (default true)
   run?: number // the floor slides under the figure at this speed (m/s): running on the spot reads as running
   cam?: { yaw?: number; tilt?: number; zoom?: number } // view angle (default: three-quarter from the front-left)
+  frame?: Vec[] // extra points the camera keeps in view (a goal the ball flies to)
   hold?: boolean // a static hold: only a gentle breathing motion
 }
 

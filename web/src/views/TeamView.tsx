@@ -361,7 +361,6 @@ function FriendSheet({ p, photo, you, onClose, onRemove }: { p: TeamProfile; pho
     name: p.display_name || p.username, number: p.number, positions: p.positions as Position[],
     foot: p.foot as Foot, accent: p.accent as Accent, idol: '',
   }
-  const a = activity(p.last_active)
   return (
     <Sheet label={`${profile.name}'s card`} onClose={onClose}>
         <div className="mx-auto w-full max-w-[260px]"><PlayerCard p={profile} stats={p.card} photo={photo} /></div>
@@ -379,7 +378,6 @@ function FriendSheet({ p, photo, you, onClose, onRemove }: { p: TeamProfile; pho
             ))}
           </ul>
         )}
-        {!you && <p className="m-0 mt-3 text-center text-sm text-muted">{a.online ? t('Online now') : t('Last seen {when}', { when: a.label })}</p>}
         {!p.card && <p className="m-0 mt-3 text-center text-sm text-muted">{t('Not rated yet.')}</p>}
         {!you && <SocialButtons socials={p.socials} />}
         <div className="mt-5 flex gap-3">

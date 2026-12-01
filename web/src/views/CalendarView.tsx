@@ -265,7 +265,7 @@ export function ShareSheet({ item, photo, streak, games, accent, onClose }: { it
         <button disabled={busy} onClick={async () => { if (!canvas.current) return; setBusy(true); const r = await sharePicture(canvas.current, `football-coach-${item.date}`); setBusy(false); setNote(r === 'saved' ? t('Saved to your downloads.') : r === 'failed' ? t('Could not make the picture.') : '') }}
           className="min-h-14 rounded-full font-display text-sm uppercase tracking-wide text-white active:scale-[0.97] disabled:opacity-60" style={{ background: accent }}>{t('Share')}</button>
         {note && <p className="m-0 text-center text-xs text-white/70" role="status">{note}</p>}
-        <p className="m-0 text-center text-[11px] text-white/50">{look === 'sticker' ? t('A see-through sticker: add it to your own story photo.') : t('Your photo stays on this phone unless you share the picture.')}</p>
+        <p className="m-0 text-center text-[11px] text-white/50">{look === 'sticker' ? t('A see-through sticker: add it to your own story photo.') : t('Your photo is private to you unless you share the picture.')}</p>
       </div>
       {cropping && <CropSheet file={cropping} aspect={9 / 16} size={1080} title={t('Crop photo')} onCancel={() => setCropping(null)}
         onDone={(b) => { setCropping(null); void loadImage(URL.createObjectURL(b)).then(setCropped) }} />}

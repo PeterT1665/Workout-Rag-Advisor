@@ -15,6 +15,7 @@ export const DB_SWAP: Record<string, string> = {
   deadlift: 'db-deadlift', 'trap-bar-deadlift': 'db-deadlift', 'romanian-deadlift': 'db-rdl', 'landmine-single-leg-rdl': 'single-leg-rdl',
   'hip-thrust': 'db-hip-thrust', 'landmine-lateral-lunge': 'home-cossack',
   'bench-press': 'db-bench-press', 'speed-bench': 'db-bench-press', 'bent-over-row': 'db-row', 'landmine-row': 'db-row', 'landmine-single-arm-row': 'single-arm-row', 'landmine-half-kneeling-press': 'db-overhead-press', 'barbell-overhead-press': 'db-overhead-press',
+  'barbell-curl': 'db-curl',
   'power-clean': 'db-hang-clean', 'hang-clean': 'db-hang-clean', 'hang-snatch': 'db-snatch',
   'push-jerk': 'db-push-press', 'split-jerk': 'db-push-press', 'landmine-push-press': 'db-push-press', 'landmine-squat-press': 'db-push-press', 'trap-bar-jump': 'db-jump-squat',
 }

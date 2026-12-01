@@ -4543,6 +4543,111 @@
       "safe": "Brace before you drive; press along the bar's line, not back over your head.",
       "mistake": "Arching the back to push",
       "fix": "Ribs down, glutes tight, press straight up"
+    },
+    {
+      "id": "db-curl",
+      "name": "Dumbbell curl",
+      "how": "Stand tall, dumbbells at your sides, palms forward. Curl up without swinging, squeeze at the top, lower slowly.",
+      "works": [
+        "arms"
+      ],
+      "also": [
+        "shoulder",
+        "core"
+      ],
+      "mistake": "Swinging the body to lift the weight",
+      "fix": "Elbows pinned to your sides, lighter weight, slow lowering",
+      "reps": "10",
+      "sport": "gym",
+      "kind": "drill",
+      "category": "upper-strength",
+      "work": 40,
+      "rest": 60,
+      "rounds": 3
+    },
+    {
+      "id": "hammer-curl",
+      "name": "Hammer curl",
+      "how": "Dumbbells at your sides, palms facing each other the whole way. Curl up, elbows still, lower slowly.",
+      "works": [
+        "arms"
+      ],
+      "also": [
+        "shoulder",
+        "core"
+      ],
+      "mistake": "Elbows drifting forward and the back leaning",
+      "fix": "Elbows glued to your ribs, stand tall, no swing",
+      "reps": "10",
+      "sport": "gym",
+      "kind": "drill",
+      "category": "upper-strength",
+      "work": 40,
+      "rest": 60,
+      "rounds": 3
+    },
+    {
+      "id": "barbell-curl",
+      "name": "Barbell curl",
+      "how": "Shoulder-width grip, bar at your thighs. Curl to the chest, elbows still, lower for two counts.",
+      "works": [
+        "arms"
+      ],
+      "also": [
+        "shoulder",
+        "core"
+      ],
+      "mistake": "Leaning back to swing the bar up",
+      "fix": "Glutes tight, elbows at your sides, lighter bar",
+      "reps": "8",
+      "sport": "gym",
+      "kind": "drill",
+      "category": "upper-strength",
+      "work": 40,
+      "rest": 60,
+      "rounds": 3
+    },
+    {
+      "id": "triceps-pushdown",
+      "name": "Triceps pushdown",
+      "how": "Cable at head height, rope or bar in both hands, elbows tucked to your sides. Press down until the arms are straight, control it back up to chest height.",
+      "works": [
+        "arms"
+      ],
+      "also": [
+        "shoulder",
+        "core"
+      ],
+      "mistake": "Elbows flaring out and shoulders rolling forward",
+      "fix": "Elbows pinned to your sides, only the forearms move",
+      "reps": "12",
+      "sport": "gym",
+      "kind": "drill",
+      "category": "upper-strength",
+      "work": 40,
+      "rest": 60,
+      "rounds": 3
+    },
+    {
+      "id": "overhead-triceps-extension",
+      "name": "Overhead triceps extension",
+      "how": "Hold one dumbbell (or kettlebell) with both hands overhead. Lower it behind your head by bending the elbows, then press back up to straight arms.",
+      "works": [
+        "arms"
+      ],
+      "also": [
+        "shoulder",
+        "core"
+      ],
+      "mistake": "Elbows flaring wide and the back arching",
+      "fix": "Ribs down, elbows pointing forward, smaller range",
+      "reps": "10",
+      "sport": "gym",
+      "kind": "drill",
+      "category": "upper-strength",
+      "work": 40,
+      "rest": 60,
+      "rounds": 3
     }
   ],
   "templates": [
@@ -5776,6 +5881,314 @@
         {
           "ex": "long-pass-1",
           "rounds": 3
+        },
+        {
+          "ex": "cool-down-hips-quads-hamstrings-it-band"
+        }
+      ]
+    },
+    {
+      "id": "gym-lower-legs",
+      "title": "Gym: lower body (legs)",
+      "type": "gym",
+      "summary": "Squat, hinge, one leg at a time, then hamstrings and calves. The classic leg day.",
+      "needs": [
+        "gym"
+      ],
+      "items": [
+        {
+          "ex": "gym-warmup"
+        },
+        {
+          "ex": "back-squat"
+        },
+        {
+          "ex": "romanian-deadlift"
+        },
+        {
+          "ex": "bulgarian-split-squat"
+        },
+        {
+          "ex": "db-hip-thrust"
+        },
+        {
+          "ex": "nordic-curl"
+        },
+        {
+          "ex": "calf-raise"
+        },
+        {
+          "ex": "gym-cooldown"
+        }
+      ]
+    },
+    {
+      "id": "gym-push",
+      "title": "Gym: push (chest, triceps, shoulders)",
+      "type": "gym",
+      "summary": "Chest and shoulders first, triceps to finish.",
+      "needs": [
+        "gym"
+      ],
+      "items": [
+        {
+          "ex": "gym-warmup"
+        },
+        {
+          "ex": "bench-press"
+        },
+        {
+          "ex": "incline-db-press"
+        },
+        {
+          "ex": "db-overhead-press"
+        },
+        {
+          "ex": "triceps-pushdown",
+          "superset": true
+        },
+        {
+          "ex": "overhead-triceps-extension"
+        },
+        {
+          "ex": "push-up"
+        },
+        {
+          "ex": "gym-cooldown"
+        }
+      ]
+    },
+    {
+      "id": "gym-pull",
+      "title": "Gym: pull (back, biceps, shoulders)",
+      "type": "gym",
+      "summary": "Vertical and horizontal pulls, rear shoulders, then biceps.",
+      "needs": [
+        "gym"
+      ],
+      "items": [
+        {
+          "ex": "gym-warmup"
+        },
+        {
+          "ex": "pull-up"
+        },
+        {
+          "ex": "bent-over-row"
+        },
+        {
+          "ex": "seated-cable-row"
+        },
+        {
+          "ex": "face-pull"
+        },
+        {
+          "ex": "db-curl"
+        },
+        {
+          "ex": "hammer-curl"
+        },
+        {
+          "ex": "gym-cooldown"
+        }
+      ]
+    },
+    {
+      "id": "fb-touches",
+      "title": "Touches",
+      "type": "football",
+      "summary": "Lots of touches in a small space: soles, inside-outside, cone weaves and juggling. Easy on the legs.",
+      "needs": [
+        "ball",
+        "4-6 markers (bottles/shoes/bags)"
+      ],
+      "items": [
+        {
+          "ex": "jog-dynamic-leg-swings"
+        },
+        {
+          "ex": "hip-openers-glute-activation"
+        },
+        {
+          "ex": "sole-skills-1"
+        },
+        {
+          "ex": "sole-skills-3"
+        },
+        {
+          "ex": "toe-taps"
+        },
+        {
+          "ex": "inside-outside-touches"
+        },
+        {
+          "ex": "cone-weave-4"
+        },
+        {
+          "ex": "tight-space-close-control"
+        },
+        {
+          "ex": "juggling-ladder-1"
+        },
+        {
+          "ex": "juggling-ladder-2"
+        },
+        {
+          "ex": "juggling-ladder-3"
+        },
+        {
+          "ex": "cool-down-hips-quads-hamstrings-it-band"
+        }
+      ]
+    },
+    {
+      "id": "fb-dribbling",
+      "title": "Dribbling",
+      "type": "football",
+      "summary": "Close control, then moves and direction changes with the ball, then 1v1 to a cone.",
+      "needs": [
+        "ball",
+        "4-6 markers (bottles/shoes/bags)"
+      ],
+      "items": [
+        {
+          "ex": "jog-dynamic-leg-swings"
+        },
+        {
+          "ex": "hip-openers-glute-activation"
+        },
+        {
+          "ex": "cone-weave-1",
+          "rounds": 3
+        },
+        {
+          "ex": "cone-weave-5",
+          "rounds": 3
+        },
+        {
+          "ex": "dribble-change-direction",
+          "rounds": 3
+        },
+        {
+          "ex": "freestyle-dribbling",
+          "rounds": 3
+        },
+        {
+          "ex": "skill-moves-7",
+          "rounds": 3
+        },
+        {
+          "ex": "one-v-one-1",
+          "rounds": 4
+        },
+        {
+          "ex": "one-v-one-2",
+          "rounds": 4
+        },
+        {
+          "ex": "cool-down-hips-quads-hamstrings-it-band"
+        }
+      ]
+    },
+    {
+      "id": "fb-finishing",
+      "title": "Finishing",
+      "type": "football",
+      "summary": "Placement and power from a stopped ball, on the move, then snapshot finishes and the weak foot.",
+      "needs": [
+        "ball",
+        "goal or wall target",
+        "4-6 markers (bottles/shoes/bags)"
+      ],
+      "items": [
+        {
+          "ex": "jog-dynamic-leg-swings"
+        },
+        {
+          "ex": "hip-openers-glute-activation"
+        },
+        {
+          "ex": "shooting-stationary",
+          "rounds": 3
+        },
+        {
+          "ex": "shooting-on-the-move",
+          "rounds": 3
+        },
+        {
+          "ex": "strike-types-1",
+          "rounds": 3
+        },
+        {
+          "ex": "strike-types-2",
+          "rounds": 3
+        },
+        {
+          "ex": "snapshot-1",
+          "rounds": 3
+        },
+        {
+          "ex": "snapshot-3",
+          "rounds": 3
+        },
+        {
+          "ex": "finishing-drills-6",
+          "rounds": 3
+        },
+        {
+          "ex": "weak-foot-finishing",
+          "rounds": 3
+        },
+        {
+          "ex": "cool-down-hips-quads-hamstrings-it-band"
+        }
+      ]
+    },
+    {
+      "id": "fb-sprints-cod",
+      "title": "Sprints & change of direction",
+      "type": "football",
+      "summary": "Starts, turns and cuts at full speed, fully rested: quality over quantity.",
+      "needs": [
+        "4-6 markers (bottles/shoes/bags)"
+      ],
+      "items": [
+        {
+          "ex": "jog-dynamic-leg-swings"
+        },
+        {
+          "ex": "hip-openers-glute-activation"
+        },
+        {
+          "ex": "ankling"
+        },
+        {
+          "ex": "sprint-starts-1",
+          "rounds": 3
+        },
+        {
+          "ex": "sprint-starts-2",
+          "rounds": 3
+        },
+        {
+          "ex": "cod-turns-1",
+          "rounds": 3
+        },
+        {
+          "ex": "cod-turns-2",
+          "rounds": 3
+        },
+        {
+          "ex": "pro-agility-shuttle",
+          "rounds": 3
+        },
+        {
+          "ex": "sprint-layouts-2",
+          "rounds": 3
+        },
+        {
+          "ex": "sprint-layouts-6",
+          "rounds": 4
         },
         {
           "ex": "cool-down-hips-quads-hamstrings-it-band"

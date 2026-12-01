@@ -35,15 +35,19 @@ const round = (x: CanvasRenderingContext2D, rx: number, ry: number, w: number, h
 
 function drawGraphic(x: CanvasRenderingContext2D, g: Graphic, cx: number, top: number, accent: string, ink: string) {
   if (g.type === 'shots') {
-    // the goal: goals in the net (filled), saved shots on target (rings), misses outside the frame (faded)
+    // the goal: corner shots sit in the goal's corners, other shots on target spread across the middle (rings), misses outside the frame (faded)
     const gw = 560, gh = 220, gx = cx - gw / 2, gy = top + 40
     x.strokeStyle = ink; x.lineWidth = 12; x.lineCap = 'round'
     x.beginPath(); x.moveTo(gx, gy + gh); x.lineTo(gx, gy); x.lineTo(gx + gw, gy); x.lineTo(gx + gw, gy + gh); x.stroke()
-    const inGoal = Math.min(g.goals, 24), saved = Math.min(Math.max(0, g.onTarget - g.goals), 12), off = Math.min(Math.max(0, g.shots - g.onTarget), 16)
-    const r = 17, perRow = 8
-    for (let i = 0; i < inGoal; i++) { x.fillStyle = accent; x.beginPath(); x.arc(gx + 50 + (i % perRow) * ((gw - 100) / (perRow - 1)), gy + 50 + Math.floor(i / perRow) * 58, r, 0, Math.PI * 2); x.fill() }
+    const corners = Math.min(g.corners, g.onTarget, 16), mid = Math.min(Math.max(0, g.onTarget - corners), 24), off = Math.min(Math.max(0, g.shots - g.onTarget), 16)
+    const r = 17
+    // four corners (top-left, top-right, bottom-left, bottom-right): each takes a tight cluster of dots, in turn
+    const spots: [number, number, number, number][] = [[gx + 36, gy + 36, 1, 1], [gx + gw - 36, gy + 36, -1, 1], [gx + 36, gy + gh - 36, 1, -1], [gx + gw - 36, gy + gh - 36, -1, -1]]
+    const slots: [number, number][] = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2]]
+    x.fillStyle = accent
+    for (let i = 0; i < corners; i++) { const [sx, sy, dx, dy] = spots[i % 4], [a1, b1] = slots[Math.floor(i / 4) % slots.length]; x.beginPath(); x.arc(sx + dx * a1 * 40, sy + dy * b1 * 40, r, 0, Math.PI * 2); x.fill() }
     x.strokeStyle = ink; x.lineWidth = 5
-    for (let i = 0; i < saved; i++) { x.beginPath(); x.arc(gx + 70 + (i % 6) * ((gw - 140) / 5), gy + gh + 50 + Math.floor(i / 6) * 50, r - 3, 0, Math.PI * 2); x.stroke() }
+    for (let i = 0; i < mid; i++) { x.beginPath(); x.arc(cx - 120 + (i % 5) * 60, gy + 70 + Math.floor(i / 5) * 46, r - 3, 0, Math.PI * 2); x.stroke() }
     x.save(); x.globalAlpha = 0.35; x.fillStyle = ink
     for (let i = 0; i < off; i++) { const left = i % 2 === 0, k = Math.floor(i / 2); x.beginPath(); x.arc(left ? gx - 50 - (k % 2) * 40 : gx + gw + 50 + (k % 2) * 40, gy + 20 + Math.floor(k / 2) * 60, r - 4, 0, Math.PI * 2); x.fill() }
     x.restore()

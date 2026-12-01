@@ -603,6 +603,38 @@ export const MOVES: Record<string, Move> = {
       [0.6, { spine: -3, ...both({ hip: 80, knee: 25, ankle: 15, sh: -25, shAbd: 15, elb: 100 }) }],
     ],
   },
+  'db-curl': { // standing, elbows pinned at the sides: curl the dumbbells to the shoulders, no swing
+    dur: 2.6, anchor: 'feet', cam: { yaw: 70 }, props: [{ kind: 'dumbbells' }],
+    keys: [
+      [0, both({ hip: 5, knee: 5, sh: 4, shAbd: 6, elb: 5 })],
+      [0.45, both({ hip: 5, knee: 5, sh: 8, shAbd: 6, elb: 140 })],
+      [0.6, both({ hip: 5, knee: 5, sh: 8, shAbd: 6, elb: 140 })],
+    ],
+  },
+  'barbell-curl': { // standing, bar from the thighs to the chest, elbows still
+    dur: 2.6, anchor: 'feet', cam: { yaw: 70 }, props: [{ kind: 'barbell' }],
+    keys: [
+      [0, both({ hip: 5, knee: 5, sh: 4, shAbd: 4, elb: 5 })],
+      [0.45, both({ hip: 5, knee: 5, sh: 8, shAbd: 4, elb: 140 })],
+      [0.6, both({ hip: 5, knee: 5, sh: 8, shAbd: 4, elb: 140 })],
+    ],
+  },
+  'triceps-pushdown': { // cable above head height: elbows tucked at the sides, forearms press down to straight arms
+    dur: 2.4, anchor: 'feet', cam: { yaw: 70 }, props: [{ kind: 'handle' }, { kind: 'cable', at: [0, 2.0, 0.5] }, { kind: 'post', at: [0, 0, 0.6], size: [0.16, 2.1, 0.16] }],
+    keys: [
+      [0, { spine: 6, ...both({ hip: 8, knee: 8, sh: 18, shAbd: 4, elb: 105 }) }],
+      [0.45, { spine: 6, ...both({ hip: 8, knee: 8, sh: 8, shAbd: 4, elb: 5 }) }],
+      [0.6, { spine: 6, ...both({ hip: 8, knee: 8, sh: 8, shAbd: 4, elb: 5 }) }],
+    ],
+  },
+  'oh-triceps-extension': { // one weight in both hands overhead: lower behind the head, elbows forward, press back up
+    dur: 2.8, anchor: 'feet', cam: { yaw: 70 }, props: [{ kind: 'kettlebell' }],
+    keys: [
+      [0, both({ hip: 5, knee: 5, sh: 172, shAbd: 8, elb: 5 })],
+      [0.45, both({ hip: 5, knee: 5, sh: 172, shAbd: 8, elb: 140 })],
+      [0.6, both({ hip: 5, knee: 5, sh: 172, shAbd: 8, elb: 140 })],
+    ],
+  },
   'face-pull': { // rope at face height: pull to the eyes, elbows high and wide
     dur: 2.4, anchor: 'feet', cam: { yaw: 60 }, props: [{ kind: 'handle' }, { kind: 'cable', at: [0, 1.62, 1.3] }, { kind: 'post', at: [0, 0, 1.4], size: [0.16, 1.9, 0.16] }],
     keys: [
@@ -810,6 +842,74 @@ export const MOVES: Record<string, Move> = {
   '1v1': {
     dur: 2.4, anchor: 'none', ball: true, contacts: 'feet', cam: { yaw: 25 }, props: [{ kind: 'cones', at: [-1.2, 0, 1.4], yaw: 90 }],
     keys: [[0, { ...ATHLETIC, ball: [0, 0.11, 0.42] }], [0.2, { ...ATHLETIC, roll: -12, x: -0.15, L: { hip: 45, knee: 55, abd: 25 }, ball: [0, 0.11, 0.42] }], [0.4, { ...ATHLETIC, roll: 12, x: 0.35, R: { hip: 45, knee: 50, rot: -30 }, ball: [0.55, 0.11, 0.6] }], [0.6, { ...RUN_A, x: 0.7, z: 0.5, yaw: 15, ball: [0.85, 0.11, 1.1] }], [0.85, { ...ATHLETIC, ball: [0, 0.11, 0.42] }]],
+  },
+  // ---------- 1/12 football drills that read clearly: the figure travels, the cone is the defender or the turning point ----------
+  'shoot-run': { // three touches towards goal, then the strike without stopping the ball
+    dur: 3.6, anchor: 'none', ball: true, contacts: 'feet', cam: { yaw: 140, tilt: 22, zoom: 0.95 }, frame: [[0, 0, 3]], props: [{ kind: 'goal', at: [0, 0, 3] }],
+    keys: [
+      [0, { ...RUN_A, spine: 15, z: -2, ball: [0, 0.11, -1.55] }],
+      [0.12, { ...RUN_B, spine: 15, z: -1.6, ball: [0, 0.11, -1.15] }],
+      [0.24, { ...RUN_A, spine: 15, z: -1.2, ball: [0, 0.11, -0.75] }],
+      [0.36, { ...RUN_B, spine: 15, z: -0.85, ball: [0.05, 0.11, -0.35] }],
+      [0.46, { spine: 15, side: -10, z: -0.6, L: { hip: 30, knee: 30, shAbd: 60 }, R: { hip: -45, knee: 95, shAbd: 30, sh: 30 }, ball: [0.1, 0.11, -0.15] }],
+      [0.55, { spine: 15, z: -0.5, L: { hip: 30, knee: 25, shAbd: 60 }, R: { hip: 60, knee: 10, ankle: -20, shAbd: 20, sh: -20 }, ball: [0.1, 0.11, -0.05] }],
+      [0.75, { spine: 5, z: -0.3, L: { hip: 15, knee: 15 }, R: { hip: 25, knee: 15 }, ball: [0.6, 0.5, 2.7] }],
+    ],
+  },
+  'cut-inside-finish': { // down the wing, the defender (cone) in front: cut inside onto the stronger foot, shoot at the far post
+    dur: 4, anchor: 'none', ball: true, contacts: 'feet', cam: { yaw: 150, tilt: 24, zoom: 0.95 }, frame: [[0, 0, 3.2], [1.4, 0, 0]], props: [{ kind: 'cone', at: [1.2, 0, 0.55] }, { kind: 'goal', at: [0, 0, 3.2] }],
+    keys: [
+      [0, { ...RUN_A, spine: 15, x: 1.2, z: -2, ball: [1.2, 0.11, -1.55] }],
+      [0.12, { ...RUN_B, spine: 15, x: 1.2, z: -1.55, ball: [1.2, 0.11, -1.1] }],
+      [0.24, { ...RUN_A, spine: 15, x: 1.2, z: -1.1, ball: [1.2, 0.11, -0.65] }],
+      [0.36, { spine: 25, roll: 12, yaw: -35, x: 1.05, z: -0.7, L: { hip: 60, knee: 80, abd: 25 }, R: { hip: 20, knee: 30, rot: -25 }, ball: [0.85, 0.11, -0.45] }],
+      [0.5, { ...RUN_B, spine: 15, yaw: -35, x: 0.6, z: -0.25, ball: [0.3, 0.11, 0.05] }],
+      [0.62, { ...RUN_A, spine: 15, yaw: -15, x: 0.25, z: 0.15, ball: [0.2, 0.11, 0.55] }],
+      [0.72, { spine: 15, side: -10, yaw: -10, x: 0.2, z: 0.4, L: { hip: 30, knee: 30, shAbd: 60 }, R: { hip: -45, knee: 95, shAbd: 30, sh: 30 }, ball: [0.2, 0.11, 0.7] }],
+      [0.8, { spine: 15, yaw: -10, x: 0.2, z: 0.45, L: { hip: 30, knee: 25, shAbd: 60 }, R: { hip: 60, knee: 10, ankle: -20, shAbd: 20, sh: -20 }, ball: [0.2, 0.11, 0.8] }],
+      [0.92, { spine: 5, yaw: -10, x: 0.2, z: 0.6, L: { hip: 15, knee: 15 }, R: { hip: 25, knee: 15 }, ball: [-0.9, 0.45, 3.0] }],
+    ],
+  },
+  '1v1-attack': { // slow approach, a feint (shoulder drop, step-over) to freeze the defender (cone), then a burst past him
+    dur: 3.6, anchor: 'none', ball: true, contacts: 'feet', cam: { yaw: 145, tilt: 22, zoom: 0.9 }, frame: [[-0.5, 0, 0], [1, 0, 2.4]], props: [{ kind: 'cone', at: [0, 0, 0.9] }],
+    keys: [
+      [0, { ...RUN_A, spine: 15, z: -2, ball: [0, 0.11, -1.55] }],
+      [0.12, { ...RUN_B, spine: 15, z: -1.55, ball: [0, 0.11, -1.1] }],
+      [0.24, { ...RUN_A, spine: 15, z: -1.1, ball: [0, 0.11, -0.65] }],
+      [0.36, { ...ATHLETIC, side: 12, roll: -12, x: -0.2, z: -0.8, R: { hip: 50, knee: 70, abd: 30, rot: 20 }, ball: [0, 0.11, -0.4] }],
+      [0.46, { ...ATHLETIC, side: 12, roll: -14, x: -0.35, z: -0.65, R: { hip: 25, knee: 30, abd: -5 }, ball: [0, 0.11, -0.35] }],
+      [0.54, { ...SPRINT_A, roll: 10, yaw: 25, x: 0.05, z: -0.5, ball: [0.55, 0.11, -0.1] }],
+      [0.64, { ...SPRINT_B, yaw: 20, x: 0.6, z: 0.15, ball: [0.8, 0.11, 0.6] }],
+      [0.76, { ...SPRINT_A, yaw: 10, x: 0.85, z: 0.9, ball: [0.85, 0.11, 1.5] }],
+      [0.88, { ...SPRINT_B, yaw: 5, x: 0.9, z: 1.6, ball: [0.9, 0.11, 2.2] }],
+    ],
+  },
+  'cod-dribble': { // dribble to the cone, plant, cut 90° with the outside of the foot, accelerate away
+    dur: 3.4, anchor: 'none', ball: true, contacts: 'feet', cam: { yaw: 20, tilt: 26, zoom: 1.05 }, frame: [[2.3, 0, 0]], props: [{ kind: 'cone', at: [0, 0, 0.25] }],
+    keys: [
+      [0, { ...RUN_A, spine: 15, z: -1.8, ball: [0, 0.11, -1.35] }],
+      [0.14, { ...RUN_B, spine: 15, z: -1.25, ball: [0, 0.11, -0.8] }],
+      [0.28, { ...RUN_A, spine: 15, z: -0.7, ball: [0, 0.11, -0.25] }],
+      [0.4, { spine: 28, roll: -14, yaw: 40, z: -0.3, L: { hip: 60, knee: 80, abd: 25 }, R: { hip: 20, knee: 30, rot: -25 }, ball: [0.2, 0.11, -0.05] }],
+      [0.52, { ...RUN_B, spine: 20, yaw: 90, x: 0.45, z: -0.1, ball: [0.95, 0.11, -0.1] }],
+      [0.66, { ...RUN_A, spine: 15, yaw: 90, x: 1.05, z: -0.1, ball: [1.5, 0.11, -0.1] }],
+      [0.8, { ...RUN_B, spine: 15, yaw: 90, x: 1.65, z: -0.1, ball: [2.1, 0.11, -0.1] }],
+    ],
+  },
+  'agility-505': { // sprint to the line, plant the outside foot, turn 180°, sprint back
+    dur: 3.4, anchor: 'none', contacts: 'feet', cam: { yaw: 65, tilt: 12, zoom: 1.05 }, props: [{ kind: 'cone', at: [0.5, 0, 0.5] }],
+    keys: [
+      [0, { ...RUN_A, spine: 20, z: -2 }],
+      [0.1, { ...RUN_B, spine: 20, z: -1.5 }],
+      [0.2, { ...RUN_A, spine: 20, z: -1 }],
+      [0.3, { ...RUN_B, spine: 20, z: -0.5 }],
+      [0.4, { spine: 32, yaw: 25, z: 0.1, L: { hip: 60, knee: 85, abd: 15, sh: 20, elb: 70 }, R: { hip: 30, knee: 40, sh: -20, elb: 70 } }],
+      [0.48, { spine: 32, yaw: 110, z: 0.2, L: { hip: 60, knee: 85, abd: 15, sh: 20, elb: 70 }, R: { hip: 25, knee: 45, sh: -20, elb: 70 } }],
+      [0.56, { ...RUN_A, spine: 25, yaw: 180, z: 0 }],
+      [0.66, { ...RUN_B, spine: 20, yaw: 180, z: -0.55 }],
+      [0.78, { ...RUN_A, spine: 20, yaw: 180, z: -1.15 }],
+      [0.9, { ...RUN_B, spine: 20, yaw: 180, z: -1.8 }],
+    ],
   },
   'ball-run': { dur: 0.7, anchor: 'none', ball: true, run: 5, contacts: 'feet', cam: { yaw: 70 }, keys: [[0, { ...SPRINT_A, ball: [0, 0.11, 0.7] }], [0.25, { ...SPRINT_A, air: 0.08, ball: [0, 0.11, 0.9] }], [0.5, { ...SPRINT_B, ball: [0, 0.11, 0.7] }], [0.75, { ...SPRINT_B, air: 0.08, ball: [0, 0.11, 0.9] }]] },
 

@@ -10,11 +10,11 @@ export const DEMOS: Record<string, Demo> = {
   'jog-dynamic-leg-swings': M('warmup'), 'gym-warmup': M('bike', 0.7), 'home-warmup': M('march'), 'hip-openers-glute-activation': M('hip-opener'),
   'cool-down': M('cooldown'), 'cool-down-hips-quads-hamstrings-it-band': M('cooldown'), 'gym-cooldown': M('couch'), 'home-cooldown': M('figure-4'),
   // ball mastery
-  'cone-weave': M('cone-weave'), 'dribble-change-direction': M('1v1'), 'freestyle-dribbling': M('dribble'), 'home-keepy-uppy': M('juggle'),
+  'cone-weave': M('cone-weave'), 'dribble-change-direction': M('cod-dribble'), 'freestyle-dribbling': M('dribble'), 'home-keepy-uppy': M('juggle'),
   'home-toe-taps': M('toe-taps'), 'home-v-pulls': M('v-pull'), 'inside-outside-touches': M('inside-outside'), 'juggling': M('juggle'),
   'skill-moves': M('step-over'), 'sole-rolls': M('sole-roll'), 'tight-space-close-control': M('v-pull', 1.2), 'toe-taps': M('toe-taps'),
   // 1v1
-  '1v1-reaction-voice-cues': M('1v1'), '1v1-then-finish': M('shoot'), '1v1-with-partner': M('1v1'), 'jockey-footwork': M('jockey'),
+  '1v1-reaction-voice-cues': M('1v1-attack'), '1v1-then-finish': M('1v1-attack'), '1v1-with-partner': M('1v1-attack'), 'jockey-footwork': M('jockey'),
   // conditioning
   'ball-intervals': M('ball-run'), 'box-to-box': M('sprint', 0.8), 'home-burpees': M('burpee'), 'home-high-knees': M('high-knees'), 'repeated-sprints': M('sprint'),
   'bike-intervals': M('bike', 1.4),
@@ -25,7 +25,7 @@ export const DEMOS: Record<string, Demo> = {
   'jump-squat': M('jump-squat'), 'kettlebell-swing': M('kb-swing'), 'landmine-push-press': M('landmine-press'), 'med-ball-chest-pass': M('mb-chest-pass'),
   'med-ball-slam': M('mb-slam'), 'med-ball-throw': M('mb-rotate'), 'speed-bench': M('bench-press', 1.6), 'trap-bar-jump': M('trap-bar-jump'),
   // finishing
-  'one-touch-finish': M('shoot'), 'shooting-on-the-move': M('shoot'), 'shooting-stationary': M('shoot'), 'volleys-self-feed': M('volley'), 'weak-foot-finishing': M('shoot'),
+  'one-touch-finish': M('cut-inside-finish'), 'shooting-on-the-move': M('shoot-run'), 'shooting-stationary': M('shoot'), 'volleys-self-feed': M('volley'), 'weak-foot-finishing': M('shoot'),
   // first touch
   'air-control-one-touch-back': M('control-air'), 'half-turn-receive': M('receive-turn'), 'home-wall-touch': M('pass-wall-quick'), 'scan-and-turn': M('receive-turn'),
   'self-toss-control': M('control-air'), 'wall-passes-in-the-air': M('control-air'), 'weak-foot-left-receive-and-pass': M('pass-wall'),
@@ -52,11 +52,13 @@ export const DEMOS: Record<string, Demo> = {
   'home-reverse-lunge': M('reverse-lunge'), 'home-sofa-split-squat': M('split-squat-sofa'), 'single-arm-db-press': M('db-bench-1'), 'single-arm-row': M('row-1'),
   'single-leg-rdl': M('sl-rdl'), 'skater-squat': M('skater-squat'), 'step-up': M('step-up'),
   // speed and sprints
-  'acceleration-starts': M('accel'), 'build-up-sprints-no-ball': M('sprint', 0.8), 'lateral-shuffle-sprint': M('shuffle'), 'sprint-change-of-direction-no-ball': M('cut'),
+  'acceleration-starts': M('accel'), 'build-up-sprints-no-ball': M('sprint', 0.8), 'lateral-shuffle-sprint': M('shuffle'), 'sprint-change-of-direction-no-ball': M('agility-505'),
   'flying-sprint': M('sprint', 1.1), 'resisted-sprint': M('sled'), 'sled-push': M('sled'), 'sprint-10-20': M('accel'),
   // upper strength
   'bench-press': M('bench-press'), 'bent-over-row': M('row'), 'db-overhead-press': M('ohp'), 'home-chair-dip': M('dip'), 'home-pike-push-up': M('pike-push-up'),
   'home-push-up': M('push-up', 0.7), 'home-table-row': M('table-row'), 'pull-up': M('pull-up'), 'push-up': M('push-up'),
+  // arms (1/12)
+  'db-curl': M('db-curl'), 'hammer-curl': M('db-curl'), 'barbell-curl': M('barbell-curl'), 'triceps-pushdown': M('triceps-pushdown'), 'overhead-triceps-extension': M('oh-triceps-extension'),
   // explosive lower body (21/11)
   'split-stance-quarter-squat': M('split-squat-quarter'), 'split-stance-jump': M('split-step-jump'), 'single-leg-rdl-clean': M('sl-rdl-clean'),
   'single-leg-rdl-box-jump': M('sl-rdl-box-jump'), 'landmine-diagonal-lunge': M('landmine-lunge'), 'skater-snap-box-jump': M('skater-snap-box'), 'depth-jump-hurdle': M('depth-hurdle'),
@@ -65,7 +67,7 @@ export const DEMOS: Record<string, Demo> = {
   'sl-lateral-rebound': M('sl-lateral-rebound'), 'toe-down-wall-strikes': M('wall-strike'), 'number-call-wall-passes': M('pass-wall-quick'), 'bulgarian-split-jump': M('split-jump-rear'),
   'broad-jump-cut': M('broad-cut'), 'box-toe-taps': M('box-taps'), 'seated-box-jump': M('seated-box-jump'), 'single-leg-box-jump': M('sl-box-jump'),
   'copenhagen-short-lever': M('copenhagen-short'), 'falling-starts': M('falling-start'), 'get-up-sprints': M('get-up-sprint'), 'ankling': M('ankling'),
-  'pro-agility-shuttle': M('shuffle'), 'backpedal-hip-turn': M('jockey'), 'ab-wheel-rollout': M('ab-rollout'), 'side-plank-thread-needle': M('thread-needle'),
+  'pro-agility-shuttle': M('agility-505'), 'backpedal-hip-turn': M('jockey'), 'ab-wheel-rollout': M('ab-rollout'), 'side-plank-thread-needle': M('thread-needle'),
   'standing-hip-cars': M('hip-cars'), 'banded-hip-march': M('march'), 'med-ball-side-slam': M('mb-side-slam'), 'landmine-squat-press': M('landmine-squat-press'),
   // from Peter's gym clips
   'incline-db-press': M('incline-db-press'), 'barbell-overhead-press': M('ohp-barbell'), 'seated-cable-row': M('cable-row'), 'face-pull': M('face-pull'), 'hanging-leg-raise': M('hanging-leg-raise'),

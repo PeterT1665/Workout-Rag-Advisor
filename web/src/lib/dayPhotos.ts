@@ -1,7 +1,12 @@
 // A photo for a training day (asked at Full time, or added in the calendar): the day's tile in the streak calendar and
-// the background when you share it. On this phone only (IndexedDB), never uploaded: it leaves the phone only in a
-// picture you choose to share.
+// the background when you share it. Kept on the device (IndexedDB); signed-in players also get a private copy in Supabase
+// Storage (photos/<user id>/days/<date>.jpg, only the owner can read it) so staging, production and a new phone show the same ones.
+// It reaches other people only in a picture you choose to share.
 import { useSyncExternalStore } from 'react'
+import { supabase } from './supabase'
+
+const BUCKET = 'photos'
+let accountId: string | null = null
 
 type DayPhoto = { date: string; blob: Blob; updated: number }
 const DB = 'training-day-photos'
@@ -55,15 +60,55 @@ async function shrink(file: Blob): Promise<Blob> {
   } catch { return file }
 }
 
+const remotePath = (uid: string, date: string) => `${uid}/days/${date}.jpg`
+async function putLocal(p: DayPhoto) { if (db) await req('readwrite', (s) => s.put(p)); else mem.set(p.date, p) }
+
 export async function setDayPhoto(date: string, file: Blob) {
   await openDayPhotos()
   const p = { date, blob: await shrink(file), updated: Date.now() }
-  if (db) await req('readwrite', (s) => s.put(p)); else mem.set(date, p)
+  await putLocal(p)
   await refresh()
+  if (accountId) { try { const sb = await supabase(); await sb.storage.from(BUCKET).upload(remotePath(accountId, date), p.blob, { upsert: true, contentType: 'image/jpeg' }) } catch { /* offline: synced next time */ } }
 }
 export async function removeDayPhoto(date: string) {
   await openDayPhotos()
   if (db) await req('readwrite', (s) => s.delete(date)); else mem.delete(date)
+  await refresh()
+  if (accountId) { try { const sb = await supabase(); await sb.storage.from(BUCKET).remove([remotePath(accountId, date)]) } catch { /* ignore */ } }
+}
+
+// Signed in: download day photos this device doesn't have, upload ones only this device has.
+export async function syncDayPhotos(userId: string) {
+  accountId = userId
+  try {
+    await openDayPhotos()
+    const sb = await supabase()
+    const { data } = await sb.storage.from(BUCKET).list(`${userId}/days`, { limit: 1000 })
+    const remote = new Map((data ?? []).filter((f) => f.name.endsWith('.jpg')).map((f) => [f.name.replace(/\.jpg$/, ''), Date.parse(f.updated_at ?? '') || 0]))
+    const local = new Map((db ? ((await req<DayPhoto[]>('readonly', (s) => s.getAll())) ?? []) : [...mem.values()]).map((p) => [p.date, p]))
+    for (const [date, at] of remote) {
+      if (local.has(date)) continue
+      const { data: blob } = await sb.storage.from(BUCKET).download(remotePath(userId, date))
+      if (blob) await putLocal({ date, blob, updated: at })
+    }
+    for (const [date, p] of local) {
+      if (!remote.has(date)) await sb.storage.from(BUCKET).upload(remotePath(userId, date), p.blob, { upsert: true, contentType: p.blob.type || 'image/jpeg' })
+    }
+    await refresh()
+  } catch { /* offline: try again next time */ }
+}
+// Every day photo path of the account (for deleting the account).
+export async function dayPhotoPaths(userId: string): Promise<string[]> {
+  try {
+    const sb = await supabase()
+    const { data } = await sb.storage.from(BUCKET).list(`${userId}/days`, { limit: 1000 })
+    return (data ?? []).map((f) => `${userId}/days/${f.name}`)
+  } catch { return [] }
+}
+export async function clearDayPhotos() {
+  accountId = null
+  await openDayPhotos()
+  if (db) await req('readwrite', (s) => s.clear()); else mem.clear()
   await refresh()
 }
 

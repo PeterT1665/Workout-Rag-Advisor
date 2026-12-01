@@ -37,22 +37,42 @@ function useCountUp(target: number, run: boolean) {
   return v
 }
 
-// Shots, on target, goals: three − / + counters, kept in order (goals ≤ on target ≤ shots).
-function TallyBox({ tally, onChange }: { tally: Required<Tally>; onChange: (t: Required<Tally>) => void }) {
-  const set = (k: keyof Tally, d: number) => {
-    const n = { ...tally, [k]: Math.max(0, Math.min(200, tally[k] + d)) }
-    if (k === 'shots') { n.onTarget = Math.min(n.onTarget, n.shots); n.goals = Math.min(n.goals, n.onTarget) }
-    if (k === 'onTarget') { n.shots = Math.max(n.shots, n.onTarget); n.goals = Math.min(n.goals, n.onTarget) }
-    if (k === 'goals') { n.onTarget = Math.max(n.onTarget, n.goals); n.shots = Math.max(n.shots, n.onTarget) }
+// Football counters, − / +: only the ones this session's drills use. Shots are on target + missed (no goalkeeper in training);
+// corners are the on-target shots that went into a corner zone, so they can't pass the on-target count.
+type Counts = { onTarget: number; missed: number; corners: number; dribbles: number; passes: number; juggles: number }
+const NO_COUNTS: Counts = { onTarget: 0, missed: 0, corners: 0, dribbles: 0, passes: 0, juggles: 0 }
+type Kinds = { shooting: boolean; dribbling: boolean; passing: boolean; juggling: boolean }
+const kindsOf = (s: Session): Kinds => {
+  const any = (re: RegExp, cat?: string[]) => s.blocks.some((b) => re.test(b.name) || (cat ?? []).includes(b.category ?? ''))
+  return { shooting: any(/shoot|finish|volley|corner shot/i, ['finishing']), dribbling: any(/dribbl|weave|sole|skill move|1v1|fast feet|cone/i, ['ball-mastery', '1v1']), passing: any(/pass|wall/i, ['passing']), juggling: any(/juggl/i) }
+}
+export const tallyOf = (c: Counts): Tally | null => {
+  const t: Tally = {}
+  if (c.onTarget + c.missed) { t.shots = c.onTarget + c.missed; t.onTarget = c.onTarget; if (c.corners) t.corners = c.corners }
+  if (c.dribbles) t.dribbles = c.dribbles
+  if (c.passes) t.passes = c.passes
+  if (c.juggles) t.juggles = c.juggles
+  return Object.keys(t).length ? t : null
+}
+function TallyBox({ counts, kinds, onChange }: { counts: Counts; kinds: Kinds; onChange: (c: Counts) => void }) {
+  const set = (k: keyof Counts, d: number) => {
+    const n = { ...counts, [k]: Math.max(0, Math.min(k === 'juggles' ? 999 : 200, counts[k] + d)) }
+    if (k === 'onTarget') n.corners = Math.min(n.corners, n.onTarget)
+    if (k === 'corners') n.onTarget = Math.max(n.onTarget, n.corners)
     onChange(n)
   }
-  const rows: [keyof Tally, string][] = [['shots', t('Shots')], ['onTarget', t('On target')], ['goals', t('Goals')]]
+  const rows: [keyof Counts, string][] = [
+    ...(kinds.shooting ? ([['onTarget', t('On target')], ['missed', t('Missed')], ['corners', t('In a corner')]] as [keyof Counts, string][]) : []),
+    ...(kinds.dribbling ? ([['dribbles', t('Clean dribbles')]] as [keyof Counts, string][]) : []),
+    ...(kinds.passing ? ([['passes', t('Wall passes')]] as [keyof Counts, string][]) : []),
+    ...(kinds.juggling ? ([['juggles', t('Juggles')]] as [keyof Counts, string][]) : []),
+  ]
   return (
     <div className="grid grid-cols-3 gap-2">
       {rows.map(([k, label]) => (
         <div key={k} className="rounded-[18px] bg-white/[.06] p-2.5 text-center">
           <p className="m-0 text-xs text-white/60">{label}</p>
-          <p className="m-0 font-display text-3xl tabular-nums" aria-live="polite">{tally[k]}</p>
+          <p className="m-0 font-display text-3xl tabular-nums" aria-live="polite">{counts[k]}</p>
           <div className="mt-1 grid grid-cols-2 gap-1">
             <button onClick={() => set(k, -1)} aria-label={t('{name}: one less', { name: label })} className="h-10 rounded-xl bg-white/10 text-lg active:scale-95">−</button>
             <button onClick={() => set(k, 1)} aria-label={t('{name}: one more', { name: label })} className="h-10 rounded-xl bg-white/10 text-lg active:scale-95">+</button>
@@ -83,8 +103,9 @@ export function FullTime({ session, st, onExit }: { session: Session; st: Player
   const [saved, setSaved] = useState<{ load: number; week: number; effort: number; measured: number | null; lifts: LiftScore[] } | null>(null)
   const shown = useCountUp(saved?.load ?? 0, !!saved)
   // finishing in the session: count shots, on target and goals (they go on the share card)
-  const shooting = session.blocks.some((b) => b.category === 'finishing' || /shoot|finish|volley/i.test(b.name))
-  const [tally, setTally] = useState<Required<Tally>>({ shots: 0, onTarget: 0, goals: 0 })
+  const kinds = kindsOf(session)
+  const counting = kinds.shooting || kinds.dribbling || kinds.passing || kinds.juggling
+  const [counts, setCounts] = useState<Counts>(NO_COUNTS)
   const day = new Date().toLocaleDateString('en-CA')
   const photo = useDayPhotos()[day]
   const [sharing, setSharing] = useState<ShareItem | null>(null)
@@ -96,7 +117,7 @@ export function FullTime({ session, st, onExit }: { session: Session; st: Player
   const toggleSore = (s: string) => setSore((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
   const save = () => {
     if (!rpe || !legs) return
-    const e = reflectLast({ rpe, legs, sore, lifts, bw: bodyWeight(), ...(tally.shots ? { tally } : {}) })
+    const e = reflectLast({ rpe, legs, sore, lifts, bw: bodyWeight(), ...(tallyOf(counts) ? { tally: tallyOf(counts)! } : {}) })
     clearLiveLifts()
     const all = loadHistory()
     const week = weekLoads(all).reduce((a, b) => a + b, 0)
@@ -132,9 +153,9 @@ export function FullTime({ session, st, onExit }: { session: Session; st: Player
               <LiftsEditor lifts={lifts} onChange={setLifts} />
             </>}
 
-            {shooting && <>
-              <h3 className="m-0 mt-6 mb-2 font-semibold">{t('Your shooting')}</h3>
-              <TallyBox tally={tally} onChange={setTally} />
+            {counting && <>
+              <h3 className="m-0 mt-6 mb-2 font-semibold">{t('Your drills')}</h3>
+              <TallyBox counts={counts} kinds={kinds} onChange={setCounts} />
             </>}
 
             <h3 className="m-0 mt-6 mb-2 font-semibold">{lifts.length ? t('How hard was the whole session?') : t('How hard was it?')}{rpe ? <span className="ml-2 font-normal text-white/60">{EFFORT_WORDS()[rpe]}</span> : null}</h3>
@@ -167,7 +188,7 @@ export function FullTime({ session, st, onExit }: { session: Session; st: Player
               </span>
               <span className="text-sm">
                 <span className="block font-semibold">{photo ? t('Change photo') : t('Add a photo of today')}</span>
-                <span className="block text-white/55">{t('It goes on your streak calendar and your share picture. It stays on this phone.')}</span>
+                <span className="block text-white/55">{t('It goes on your streak calendar and your share picture. Only you can see it unless you share it.')}</span>
               </span>
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void setDayPhoto(day, f) }} />
             </label>

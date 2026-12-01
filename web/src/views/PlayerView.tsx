@@ -1,16 +1,15 @@
 import { getProfile } from '../lib/profile'
 import { isWordCue, wordFor } from '../lib/cues'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Sheet } from '../components/Sheet'
 import { PlanSheet } from '../components/PlanSheet'
 import { VideoBox } from '../components/VideoBox'
-import { Button, QuoteCard, Screen } from '../components/ui'
+import { Button, Screen } from '../components/ui'
 import { fmtReps, fmtTime, selfPaced, tempoFor } from '../lib/logic'
-import { nextQuote } from '../lib/quotes'
 import { FullTime } from './FullTime'
 import { AnimateDigits } from '../components/AnimateDigits'
 import type { Player } from '../lib/player'
-import type { Session, Settings } from '../lib/types'
+import type { Session } from '../lib/types'
 import { t } from '../i18n'
 import { LiftsEditor } from '../components/LiftsEditor'
 import { loggable, planLifts, type LiftLog } from '../lib/lifts'
@@ -32,7 +31,7 @@ function useWakeLock(active: boolean) {
   }, [active])
 }
 
-export function PlayerView({ session: planned, player, settings, onExit }: { session: Session; player: Player; settings: Settings; onExit: () => void }) {
+export function PlayerView({ session: planned, player, onExit }: { session: Session; player: Player; onExit: () => void }) {
   const moves = getProfile().signatureMoves
   // the plan as it is now: exercises added, swapped, moved or paired in the Plan sheet count (step indexes point into it)
   const session = player.getSession() ?? planned
@@ -46,7 +45,6 @@ export function PlayerView({ session: planned, player, settings, onExit }: { ses
 
   const step = st.steps[st.i]
   // a new card per rest step, not per tick
-  const restQuote = useMemo(() => (step?.type === 'rest' && settings.cards ? nextQuote() : null), [st.i]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (st.finished) return <FullTime session={session} st={st} onExit={onExit} />
   if (!step) return null
@@ -119,7 +117,7 @@ export function PlayerView({ session: planned, player, settings, onExit }: { ses
       )}
       {isRest ? (
         <div className="min-h-24 rounded-[20px] bg-surface p-4">
-          {restQuote ? <QuoteCard text={restQuote} /> : <p className="m-0">{t('Breathe. Walk it off. Sip water.')}</p>}
+          <p className="m-0">{t('Breathe. Walk it off. Sip water.')}</p>
         </div>
       ) : (
         // the how-to opens this exercise's video instructions (3D demo and your own link)

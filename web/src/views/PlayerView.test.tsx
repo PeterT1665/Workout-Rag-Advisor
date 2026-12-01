@@ -16,7 +16,7 @@ describe('log your sets', () => {
     // planned with bench on its own; the player pairs pull-ups with it in the Plan sheet
     const planned: Session = { id: 'gym', title: 'Gym', type: 'gym', summary: '', needs: [], blocks: [{ name: 'Warm', kind: 'warmup', work: 60 }, bench, plank] }
     const player = createPlayer(planned, { audio: { say: () => {}, beep: () => {} }, getSettings: () => DEFAULT_SETTINGS })
-    render(<PlayerView session={planned} player={player} settings={DEFAULT_SETTINGS} onExit={() => {}} />) // starts the session
+    render(<PlayerView session={planned} player={player} onExit={() => {}} />) // starts the session
     act(() => { player.editUpcoming([bench, { ...pullups, superset: true }, plank]) })
     act(() => { player.skip(); player.skip(); player.skip() }) // warm-up, bench, pull-ups: now the rest after the superset
     expect(player.getState().steps[player.getState().i].type).toBe('rest')
@@ -26,7 +26,7 @@ describe('log your sets', () => {
   test('a planned superset with different set counts (bench 4, pull-ups 3): each is logged after its own last set', () => {
     const planned: Session = { id: 'gym', title: 'Gym', type: 'gym', summary: '', needs: [], blocks: [{ ...bench, rounds: 4 }, { ...pullups, rounds: 3, superset: true }, plank] }
     const player = createPlayer(planned, { audio: { say: () => {}, beep: () => {} }, getSettings: () => DEFAULT_SETTINGS })
-    render(<PlayerView session={planned} player={player} settings={DEFAULT_SETTINGS} onExit={() => {}} />)
+    render(<PlayerView session={planned} player={player} onExit={() => {}} />)
     const restsSeen: string[] = []
     for (let k = 0; k < 20 && !player.getState().finished; k++) {
       const st = player.getState(), step = st.steps[st.i]

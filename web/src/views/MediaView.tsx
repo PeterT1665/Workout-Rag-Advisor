@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Button, Panel, Screen, Title, TopBar } from '../components/ui'
-import { DEFAULT_QUOTES, loadQuotes, save } from '../lib/storage'
 import { PHOTO_SLOTS, removePhoto, setPhoto, usePhotos, type Slot } from '../lib/photos'
 import { usePersonalImage } from '../lib/personal'
 import { CropSheet } from '../components/CropSheet'
@@ -41,7 +40,6 @@ function PhotoTile({ id, label, hint }: { id: Slot; label: string; hint: string 
 }
 
 export function MediaView({ onDone }: { onDone: () => void }) {
-  const [quotes, setQuotes] = useState(() => loadQuotes().join('\n'))
   const me = useProfile()
   const field = 'mt-1 block w-full rounded-2xl bg-surface-2 p-3 text-ink'
   return (
@@ -63,15 +61,9 @@ export function MediaView({ onDone }: { onDone: () => void }) {
         <PhotoSlots />
       </Section>
 
-      <Section title={t('Role model & quotes')} hint={t('Shown before sessions and in rests.')}>
+      <Section title={t('Role model')}>
         <label htmlFor="idol" className="text-sm text-muted">{t('Role model')}</label>
         <input id="idol" value={me.idol} placeholder={t('Your favourite player')} onChange={(e) => setProfile({ ...me, idol: e.target.value.slice(0, 40) })} className={field} />
-        <label htmlFor="quotes" className="mt-4 block text-sm text-muted">{t('Quotes, one per line')}</label>
-        <textarea id="quotes" rows={6} value={quotes} onChange={(e) => setQuotes(e.target.value)} className={field} />
-        <div className="mt-3 flex gap-2">
-          <Button size="sm" onClick={() => save('quotes', quotes.split('\n').map((q) => q.trim()).filter(Boolean))}>{t('Save quotes')}</Button>
-          <Button variant="ghost" size="sm" className="bg-surface-2" onClick={() => { save('quotes', DEFAULT_QUOTES); setQuotes(DEFAULT_QUOTES.join('\n')) }}>{t('Reset')}</Button>
-        </div>
       </Section>
 
     </Screen>

@@ -160,6 +160,7 @@ function kitMesh(kind: Prop['kind'], p: Palette, size?: Vec): THREE.Object3D {
     case 'bar': { const bar = add(cyl(0.018, 1.4, metal)); bar.rotation.z = Math.PI / 2; for (const s of [-1, 1]) { const post = add(cyl(0.025, 2.5, metal)); post.position.set(s * 0.7, -1.25 + 0.0, 0) } break }
     case 'wall': { const [x, y] = size ?? [3, 2.2]; const w = add(box(x, y, 0.1, soft)); w.position.y = y / 2; break }
     case 'cones': for (const z of [0, 1.2, 2.4, 3.6]) { const c = add(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 14), new THREE.MeshStandardMaterial({ color: p.accent }))); c.position.set(0, 0.1, z) } break
+    case 'cone': { const c = add(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 16), new THREE.MeshStandardMaterial({ color: p.accent }))); c.position.set(0, 0.17, 0); break } // one big marker: the defender, a turning point
     case 'hurdles': for (const z of [0, 0.9, 1.8]) { const top = add(cyl(0.012, 0.6, new THREE.MeshStandardMaterial({ color: p.accent }))); top.rotation.z = Math.PI / 2; top.position.set(0, 0.22, z); for (const s of [-1, 1]) { const leg = add(cyl(0.01, 0.22, metal)); leg.position.set(s * 0.3, 0.11, z) } } break
     case 'hurdle': { const top = add(cyl(0.014, 0.6, new THREE.MeshStandardMaterial({ color: p.joint }))); top.rotation.z = Math.PI / 2; top.position.y = 0.3; for (const s of [-1, 1]) { const leg = add(cyl(0.012, 0.3, metal)); leg.position.set(s * 0.3, 0.15, 0) } break }
     case 'incline': { const seat = add(box(0.32, 0.06, 0.42, dark)); seat.position.set(0, 0.42, 0.05); const pad = add(box(0.32, 0.06, 0.95, dark)); pad.rotation.x = 40 * D; pad.position.set(0, 0.62, -0.44); const leg = add(box(0.05, 0.42, 0.05, metal)); leg.position.set(0, 0.21, 0); break }
@@ -294,6 +295,7 @@ export function createDemo(canvas: HTMLCanvasElement, move: Move, pal: Palette, 
     for (const o of [...rig.points, rig.L.hand, rig.R.hand, rig.head]) box.expandByPoint(world(o))
   }
   for (const pr of move.props ?? []) if (pr.at && !['cones', 'hurdles', 'hurdle', 'wall', 'goal', 'cable'].includes(pr.kind)) box.expandByPoint(new THREE.Vector3(...pr.at))
+  for (const v of move.frame ?? []) box.expandByPoint(new THREE.Vector3(...v))
   if (move.ball === 'medball') for (const v of ballKeys) box.expandByPoint(v) // keep a thrown ball in view
   box.expandByPoint(new THREE.Vector3(box.min.x, 0, box.min.z))
   const center = box.getCenter(new THREE.Vector3())

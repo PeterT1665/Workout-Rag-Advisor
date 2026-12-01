@@ -50,7 +50,7 @@ export type HistoryEntry = {
   effort?: number // session effort: what you felt and what your sets say (lib/lifts.ts); the load uses it
   bw?: number // body weight that day, for bodyweight exercises
   drills?: number; cues?: number
-  tally?: Tally // shots, on target and goals counted at Full time (finishing drills)
+  tally?: Tally // shots, on target, corners, clean dribbles, wall passes, juggles counted at Full time
   at?: number // last edited (ms): when two devices disagree, the later edit wins
   deleted?: true // removed by the player; kept as a marker so syncing doesn't bring it back
 }
@@ -68,7 +68,9 @@ export function deleteHistory(e: HistoryEntry) {
   save('history', all.map((x, i) => (i === at ? { ...x, deleted: true as const, at: Date.now() } : x)))
 }
 
-export type Tally = { shots?: number; onTarget?: number; goals?: number }
+// Counted at Full time. shots = on target + missed (no goalkeeper in training, so no goals); corners = on-target shots that hit a corner
+// zone; dribbles / passes / juggles for the ball drills. `goals` only exists on older entries.
+export type Tally = { shots?: number; onTarget?: number; corners?: number; goals?: number; dribbles?: number; passes?: number; juggles?: number }
 export type Reflection = { rpe: number; legs?: Legs; sore?: string[]; lifts?: LiftLog[]; bw?: number; tally?: Tally }
 // The check-in, scored: your sets against your own bests from earlier sessions, effort, and load.
 function scored(all: HistoryEntry[], at: number, r: Reflection): HistoryEntry {

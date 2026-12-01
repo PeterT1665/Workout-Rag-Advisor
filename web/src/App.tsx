@@ -3,6 +3,7 @@ import { allSessions, isMine, BUILTIN_SESSIONS, dayKindOf, deleteMySession, save
 import { Home } from './views/Home'
 import { Library } from './views/Library'
 import { Builder } from './views/Builder'
+import { NewSession } from './views/NewSession'
 import { Onboarding } from './views/Onboarding'
 import { getProfile, reloadProfile, setProfile, useProfile } from './lib/profile'
 import { Detail } from './views/Detail'
@@ -39,7 +40,6 @@ import { DailyPlay } from './views/DailyPlay'
 import { activeInjuries, safestInstead } from './lib/injuries'
 import { beep, realAudio, unlockAudio } from './lib/audio'
 import { createPlayer, trainedMinutes, type Player, type Snapshot } from './lib/player'
-import { nextQuote } from './lib/quotes'
 import { addHistory, loadHistory, loadSettings, save } from './lib/storage'
 import { headingAllowed, loadGames, planToday, saveGames, setPlanGoals, setPlanHeading, setPlanPositions, withChange } from './lib/today'
 import { fitSession } from './lib/fit'
@@ -64,6 +64,7 @@ type Overlay =
   | { name: 'settings' }
   | { name: 'media'; from: 'settings' | 'home' }
   | { name: 'builder'; from: Template | null }
+  | { name: 'newSession'; back: 'library' | 'exercises' }
   | { name: 'profile' }
   | { name: 'testday' }
   | { name: 'coach'; from?: Tab; ask?: string }
@@ -143,7 +144,7 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
     window.addEventListener('ta-sync', on)
     return () => window.removeEventListener('ta-sync', on)
   }, [])
-  useEffect(() => { setBusy(tour || ['preroll', 'player', 'testday', 'builder', 'profile', 'media', 'match'].includes(overlay?.name ?? '')) }, [overlay?.name, tour]) // the tour isn't cut off by an update either
+  useEffect(() => { setBusy(tour || ['preroll', 'player', 'testday', 'builder', 'newSession', 'profile', 'media', 'match'].includes(overlay?.name ?? '')) }, [overlay?.name, tour]) // the tour isn't cut off by an update either
 
   const updateSettings = (p: Partial<Settings>) => {
     const next = { ...settingsRef.current, ...p }
@@ -224,7 +225,7 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
     const original = allSessions().find((x) => x.id === session.id)
     const mine = original ? withPrefs(original, md) : null
     const personal = fitSession(mine?.applied.length ? withPrefs(session, md).session : session, getProfile()).session
-    setOverlay({ name: 'preroll', session: personal, quote: s.cards ? nextQuote() : null, original: mine?.applied.length ? original : undefined, applied: mine?.applied.map((a) => a.text) })
+    setOverlay({ name: 'preroll', session: personal, quote: null, original: mine?.applied.length ? original : undefined, applied: mine?.applied.map((a) => a.text) })
   }
 
   const close = () => setOverlay(null)
@@ -294,9 +295,11 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
       case 'daily':
         return <DailyPlay onBack={close} />
       case 'exercises':
-        return <ExerciseLibrary onSessions={() => setOverlay({ name: 'library' })} onNew={() => build(null)} onBack={close} />
+        return <ExerciseLibrary onSessions={() => setOverlay({ name: 'library' })} onNew={() => setOverlay({ name: 'newSession', back: 'exercises' })} onBack={close} />
       case 'library':
-        return <Library sessions={library} onOpen={openFromLibrary} onNew={() => build(null)} onBack={close} />
+        return <Library sessions={library} onOpen={openFromLibrary} onNew={() => setOverlay({ name: 'newSession', back: 'library' })} onBack={close} />
+      case 'newSession':
+        return <NewSession onBack={() => setOverlay(overlay.back === 'library' ? { name: 'library' } : { name: 'exercises' })} onOwn={() => build(null)} onTemplate={(tpl) => build(tpl)} onCoach={() => setOverlay({ name: 'coach', from: 'home', ask: 'Help me build a session.' })} />
       case 'detail':
         return <Detail session={overlay.session} onSchedule={(day: number) => { changeDay(day, { sessionId: overlay.session.id }); setTab(day === today.day ? 'home' : 'week'); close() }} onBack={() => (overlay.fromLibrary ? setOverlay({ name: 'library' }) : close())} onStart={() => onStart(overlay.session)} onAlternative={(alt) => setOverlay({ ...overlay, session: alt })}
           onEdit={() => { const t = templateFor(overlay.session.id); if (t) build(t) }}
@@ -307,7 +310,7 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
       case 'preroll':
         return <Preroll session={overlay.session} quote={overlay.quote} original={overlay.original} applied={overlay.applied} onGo={(s) => beginSession(s)} onCancel={() => setOverlay(null)} />
       case 'player':
-        return <PlayerView key={overlay.player.getState().startedAt} session={overlay.session} player={overlay.player} settings={settings} onExit={() => { endRemote(); stopPersist.current(); void cancelRest(); clearActive(); setActive(null); close() }} />
+        return <PlayerView key={overlay.player.getState().startedAt} session={overlay.session} player={overlay.player} onExit={() => { endRemote(); stopPersist.current(); void cancelRest(); clearActive(); setActive(null); close() }} />
       case 'settings':
         return <SettingsView settings={settings} onChange={updateSettings} onProfile={() => setOverlay({ name: 'profile' })} onInvite={() => setOverlay({ name: 'invite', back: { name: 'settings' } })} onTour={() => { close(); setTab('home'); setTour(true) }} onDone={close} />
       case 'invite':

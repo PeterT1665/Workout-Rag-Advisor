@@ -1,18 +1,73 @@
 import { useState } from 'react'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
+import { BallIcon, DumbbellIcon, RollerIcon } from './icons'
 import { DAY_ABBR, DAYS, FOCUS_LABEL, matchdayLabel, type Game, type WeekPlan } from '../lib/weekplan'
 import { t } from '../i18n'
 
-// The rules the planner follows (where each came from: docs/training-references.md).
+// The rules the planner follows (where each came from: docs/training-references.md). Short on purpose.
 const RULES = () => [
-  { title: t('Every gym day has a job'), body: t('Set by how far it is from the game: legs at MD-4 or earlier, core & injury prevention at MD-3, upper body power at MD-2, a short activation at MD-1.') },
-  { title: t('Hard days hard, easy days easy'), body: t('The hardest day (MD-4) puts high-intensity football, legs and speed together. The day after stays light.') },
-  { title: t('Fresh legs for the game'), body: t('No heavy legs in the last three days. The day before is a 20-minute activation (isometric holds, a few fast jumps) or rest, never a hard session.') },
-  { title: t('Recover first'), body: t('The day after a game is for recovery (mobility, hips, hamstrings). Training starts again at MD+2.') },
-  { title: t('Games carry the football load'), body: t('1 game: 2 football sessions. 2 games: 1. 3 games: none, just gym and recovery. Busy weeks drop heavy legs.') },
+  { title: t('Every gym day has a job'), body: t('What you lift depends on how far the game is.') },
+  { title: t('Hard days hard, easy days easy'), body: t('The hardest day is 4 days out. The day after is light.') },
+  { title: t('Fresh legs for the game'), body: t('No heavy legs in the last 3 days. The day before is a short activation or rest.') },
+  { title: t('Recover first'), body: t('The day after a game is recovery. Training starts again 2 days after.') },
+  { title: t('Games carry the football load'), body: t('The more games, the less extra football.') },
 ]
-const KIND_LABEL = (): Record<string, string> => ({ game: t('Game'), football: t('Football'), recovery: t('Recovery'), cheer: 'Cheer' }) // i18n-ignore: old cheer mode
+// What a day is, in a line, and the rule behind it.
+function explain(day: number, plan: WeekPlan, games: Game[]): { title: string; body: string } {
+  const slots = plan.slots.filter((s) => s.day === day)
+  const md = matchdayLabel(day, games)
+  if (slots.some((s) => s.kind === 'game')) return { title: t('Game'), body: t('Everything else in the week is built around it.') }
+  if (md === 'MD+1') return { title: t('Recovery'), body: t('The day after a game: mobility, hips, hamstrings. No hard training.') }
+  if (md === 'MD-1') return { title: t('Day before the game'), body: t('Short and sharp: a few fast touches, a short activation, or rest. Never a hard session.') }
+  if (slots.length === 0) return { title: t('Rest'), body: t('You grow while you rest. Sleep, eat, stay loose.') }
+  const s = slots[0]
+  if (s.kind === 'gym') {
+    const rule = md === 'MD-2' ? t('Two days out: upper body power. No heavy legs from here.') : md === 'MD-3' ? t('Three days out: core and injury prevention, kept light on the legs.') : t('Far enough from the game for heavy legs and speed.')
+    return { title: s.focus ? t('Gym: {focus}', { focus: FOCUS_LABEL[s.focus] }) : t('Gym'), body: rule }
+  }
+  if (s.kind === 'football') return { title: t('Football'), body: s.note || t('Ball work, sprints and drills. Harder the further from the game.') }
+  return { title: t('Recovery'), body: s.note || t('Mobility and easy movement.') }
+}
+function kindOf(day: number, plan: WeekPlan): 'game' | 'gym' | 'football' | 'recovery' | 'rest' {
+  const slots = plan.slots.filter((s) => s.day === day)
+  if (slots.some((s) => s.kind === 'game')) return 'game'
+  if (!slots.length) return 'rest'
+  const k = slots[0].kind
+  return k === 'gym' || k === 'football' ? k : 'recovery'
+}
+// A strip like "This week" on Home: tap a day for what it is and why.
+function DayStrip({ plan, games }: { plan: WeekPlan; games: Game[] }) {
+  const [sel, setSel] = useState(() => { const d = (new Date().getDay() + 6) % 7; return d })
+  const info = explain(sel, plan, games)
+  return (
+    <div className="mt-5">
+      <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1.5">
+        {DAYS.map((_, day) => {
+          const k = kindOf(day, plan), md = matchdayLabel(day, games), on = day === sel
+          const cell = 'grid h-14 w-full place-items-center rounded-[14px] '
+          return (
+            <button key={day} onClick={() => setSel(day)} aria-pressed={on} aria-label={DAY_ABBR[day]} className="text-center active:scale-95">
+              <span className="block font-display text-[11px] text-muted">{DAY_ABBR[day]}</span>
+              <span className={on ? 'mt-1.5 block rounded-[16px] ring-2 ring-white ring-offset-2 ring-offset-surface' : 'mt-1.5 block'}>
+                {k === 'game' && <span className={cell + 'bg-red text-white'}><BallIcon className="h-7 w-7" /></span>}
+                {k === 'gym' && <span className={cell + 'bg-surface-2'}><DumbbellIcon className="h-7 w-7" /></span>}
+                {k === 'football' && <span className={cell + 'bg-surface-2'}><BallIcon className="h-7 w-7" /></span>}
+                {k === 'recovery' && <span className={cell + 'bg-surface-2'}><RollerIcon className="h-7 w-7" /></span>}
+                {k === 'rest' && <span className={cell + 'border-[1.5px] border-dashed border-white/15 text-2xl'} aria-hidden="true">💤</span>}
+              </span>
+              <span className={`mt-1 block h-3 text-[10px] ${md === 'MD' ? 'text-red-ink' : 'text-muted'}`}>{md}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3" aria-live="polite">
+        <p className="m-0 font-semibold">{DAYS[sel]} · {info.title}</p>
+        <p className="m-0 mt-0.5 text-sm text-muted">{info.body}</p>
+      </div>
+    </div>
+  )
+}
 
 export function WeekGuide({ plan, games }: { plan: WeekPlan; games: Game[] }) {
   const [open, setOpen] = useState(false)
@@ -40,27 +95,7 @@ export function WeekGuide({ plan, games }: { plan: WeekPlan; games: Game[] }) {
             <h2 className="m-0 font-display text-xl uppercase">{t('How your week works')}</h2>
             <p className="m-0 mt-1 text-sm text-muted">{summary}. {count('game') === 1 ? t('Built around your game, the way pros plan theirs.') : t('Built around your games, the way pros plan theirs.')}</p>
 
-            <h3 className="m-0 mt-5 mb-2 font-display text-sm uppercase text-muted">{t('Your week')}</h3>
-            <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {DAYS.map((_, day) => {
-                const slots = plan.slots.filter((s) => s.day === day)
-                const md = matchdayLabel(day, games)
-                return (
-                  <li key={day} className="flex gap-3 rounded-2xl bg-surface-2 px-3 py-2.5">
-                    <span className="w-12 shrink-0 font-display text-xs uppercase text-muted">{DAY_ABBR[day]}{md && <span className={`block text-[10px] ${md === 'MD' ? 'text-red-ink' : ''}`}>{md}</span>}</span>
-                    <span className="min-w-0 flex-1 text-sm">
-                      {slots.length === 0 && <span className="text-muted">{t('Rest')}</span>}
-                      {slots.map((s, i) => (
-                        <span key={i} className="block">
-                          <strong>{s.kind === 'gym' && s.focus ? t('Gym: {focus}', { focus: FOCUS_LABEL[s.focus] }) : KIND_LABEL()[s.kind] ?? s.kind}</strong>
-                          {s.note && <span className="text-muted">: {s.note}</span>}
-                        </span>
-                      ))}
-                    </span>
-                  </li>
-                )
-              })}
-            </ol>
+            <DayStrip plan={plan} games={games} />
 
             {warnings.length > 0 && (
               <div className="mt-4 rounded-2xl border border-red/50 p-3 text-sm">

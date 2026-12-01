@@ -534,7 +534,7 @@
    "id": "snapshot",
    "name": "Snapshot finishing",
    "category": "finishing",
-   "demo": "shoot",
+   "demo": "shoot-run",
    "setup": "solo",
    "equipment": [
     "ball",
@@ -1434,7 +1434,7 @@
    "id": "one-v-one",
    "name": "1v1 ladder",
    "category": "1v1",
-   "demo": "1v1",
+   "demo": "1v1-attack",
    "setup": "solo",
    "equipment": [
     "ball",
@@ -2162,7 +2162,7 @@
    "id": "finishing-drills",
    "name": "Finishing drills",
    "category": "finishing",
-   "demo": "shoot",
+   "demo": "shoot-run",
    "setup": "solo",
    "equipment": [
     "ball",
@@ -2766,7 +2766,7 @@
    "id": "cod-turns",
    "name": "Change of direction",
    "category": "speed",
-   "demo": "cut",
+   "demo": "agility-505",
    "setup": "solo",
    "equipment": [
     "markers"
@@ -3176,7 +3176,7 @@
    "id": "duels",
    "name": "Duels with friends",
    "category": "1v1",
-   "demo": "1v1",
+   "demo": "1v1-attack",
    "setup": "group",
    "equipment": [
     "ball",

@@ -13,7 +13,7 @@ describe('3D demos', () => {
   })
   test('found by the names sessions use', () => {
     expect(demoFor('Bench press')?.move).toBe('bench-press')
-    expect(demoFor('1v1 reaction (voice cues)')?.move).toBe('1v1')
+    expect(demoFor('1v1 reaction (voice cues)')?.move).toBe('1v1-attack')
     expect(demoFor('Something I made up')).toBeNull()
   })
   test('keyframes are in order and inside the loop', () => {

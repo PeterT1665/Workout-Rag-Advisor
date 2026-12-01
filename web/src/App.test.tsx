@@ -45,8 +45,7 @@ describe('app', () => {
     click(/Start session/)
     expect(screen.getByText(/^off$/i)).toBeTruthy() // kick-off intro first
     act(() => { vi.advanceTimersByTime(1200) })
-    expect(screen.getByRole('blockquote') ?? null).toBeTruthy() // then the motivational card
-    click(/Let's go/)
+    expect(screen.queryByRole('blockquote')).toBeNull() // quotes are archived: with nothing to show, the card is skipped
     expect(stepName()).toMatch(/Jog/)
     expect(spoken[0]).toMatch(/Jog/)
 
@@ -139,8 +138,7 @@ describe('app', () => {
     click(/Close control & 1v1/)
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] })
     click(/Start session/)
-    act(() => { vi.advanceTimersByTime(1200) })
-    click(/Let's go/)
+    act(() => { vi.advanceTimersByTime(1200) }) // no card screen: the session starts
     let guard = 0
     while (stepName() !== 'Rest' && guard++ < 50) click(/^Skip$/)
     expect(push.scheduleRest).toHaveBeenCalledTimes(1) // booked at the start of the rest
@@ -163,7 +161,6 @@ describe('app', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] })
     click(/Start session/)
     act(() => { vi.advanceTimersByTime(1200) })
-    click(/let's go/i)
     let guard = 0
     while (!/1v1 reaction/.test(stepName()) && guard++ < 200) click(/^Skip$/)
     act(() => { vi.advanceTimersByTime(3200) })
@@ -235,7 +232,7 @@ describe('app', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Jog \+ dynamic leg swings/i })[0])
     expect(screen.getByRole('dialog', { name: /Jog \+ dynamic leg swings/i })).toBeTruthy()
     fireEvent.keyDown(document, { key: 'Escape' })
-    click(/\+ Build a session/)
+    click(/\+ Build a session/); click(/Build your own/)
     expect(screen.getByText('Library')).toBeTruthy() // the session builder opens on its exercise picker
   })
 
@@ -424,7 +421,7 @@ describe('app', () => {
   test('builder: an exercise can be moved up with the grip (keyboard), and the order is saved', () => {
     render(<App />)
     click(/All sessions/)
-    click(/Build a session/)
+    click(/Build a session/); click(/Build your own/)
     click(/^Add Juggling$/)
     click(/^Add Toe taps$/)
     click(/^Done/)
@@ -443,7 +440,6 @@ describe('app', () => {
     click(/Close control & 1v1/)
     click(/Start session/)
     act(() => { vi.advanceTimersByTime(1200) })
-    click(/let's go/i)
     click(/^Skip$/)
     click(/^Skip$/)
     act(() => { vi.advanceTimersByTime(70_000) }) // train a bit
@@ -467,6 +463,16 @@ describe('app', () => {
     render(<PhoneFrame />)
     expect(screen.getByTitle('Football Personal Coach').getAttribute('src')).toMatch(/[?&]app=1/)
     expect(screen.getByRole('img', { name: /open the app on your phone/ })).toBeTruthy()
+  })
+  test('new session: a template opens in the builder as your own copy', () => {
+    render(<App />)
+    more(/Sessions/)
+    click(/\+ Build a session/)
+    expect(screen.getByText(/Personal trainer|A personal trainer/i)).toBeTruthy() // coming soon
+    click(/Use a template/)
+    fireEvent.click(screen.getByRole('tab', { name: /Football/ }))
+    click(/^Touches/)
+    expect((screen.getByLabelText(/Session name/i) as HTMLInputElement).value).toMatch(/Touches \(mine\)/)
   })
 })
 

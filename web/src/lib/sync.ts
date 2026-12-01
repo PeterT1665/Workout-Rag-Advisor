@@ -5,6 +5,7 @@ import { pendingInvite } from './invite'
 import { setSaveHook } from './storage'
 import { supabase } from './supabase'
 import { PHOTO_SLOTS, clearPhotos } from './photos'
+import { clearDayPhotos, dayPhotoPaths } from './dayPhotos'
 import { t } from '../i18n'
 
 export const SYNC_KEYS = ['history', 'games', 'settings', 'quotes', 'mySessions', 'profile', 'weekPlan', 'matches', 'matchTimes', 'prefs', 'myExercises'] as const
@@ -169,7 +170,7 @@ export async function deleteAccount(): Promise<boolean> {
     const me = await currentUser()
     if (!me) return false
     const sb = await supabase()
-    await sb.storage.from('photos').remove(PHOTO_SLOTS.map((s) => `${me.id}/${s.id}.jpg`))
+    await sb.storage.from('photos').remove([...PHOTO_SLOTS.map((s) => `${me.id}/${s.id}.jpg`), ...(await dayPhotoPaths(me.id))])
     const { error } = await sb.rpc('delete_account')
     if (error) return false
     await signOut()
@@ -182,4 +183,5 @@ export async function signOut() {
   try { const sb = await supabase(); await sb.auth.signOut() } catch { /* ignore */ }
   clearLocalData()
   await clearPhotos()
+  await clearDayPhotos()
 }

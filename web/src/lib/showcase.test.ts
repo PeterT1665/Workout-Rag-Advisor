@@ -17,11 +17,12 @@ describe('showcase stats', () => {
     expect(o.find((x) => x.k === 'sprint')!.value).toBe('3.45 s')
     expect(o.find((x) => x.k === 'pr:bench-press')!.value).toBe('80 kg × 3') // the set with the highest estimated max
   })
-  test('the card stats and overall can be picked once the card exists', () => {
-    const o = showcaseOptions([], [], { ratings: ratingsFrom({ PAC: 3.45, DRI: 6, PAS: 40 }) })
-    const keys = o.map((x) => x.k)
-    expect(keys).toContain('card:OVR'); expect(keys).toContain('card:PAC'); expect(keys).not.toContain('card:SHO')
-    expect(Number(o.find((x) => x.k === 'card:OVR')!.value)).toBeGreaterThan(0)
+  test('the raw rating-test results can be picked, not the card stats', () => {
+    const o = showcaseOptions([], [], { ratings: ratingsFrom({ PAC: 3.45, DRI: 12.4, PHY: 230, SHO: 7 }) })
+    const val = (k: string) => o.find((x) => x.k === k)?.value
+    expect(val('sprint')).toBe('3.45 s'); expect(val('test:DRI')).toBe('12.4 s'); expect(val('test:PHY')).toBe('230 cm'); expect(val('test:SHO')).toBe('7/10')
+    expect(o.map((x) => x.k)).not.toContain('test:DEF') // a skipped test stays off the list
+    expect(o.some((x) => x.k.startsWith('card:'))).toBe(false)
   })
   test('a picked key with no data any more is dropped, order kept, six at most', () => {
     const items = resolveShowcase(['assists', 'sprint', 'goals'], [], [m(2, 1)], {})

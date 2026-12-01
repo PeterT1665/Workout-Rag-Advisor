@@ -6,6 +6,7 @@ import { NextSteps } from './views/NextSteps'
 import { canInstall } from './lib/install'
 import { clearLocalData, currentUser, pull, startSync } from './lib/sync'
 import { clearPhotos, syncPhotos } from './lib/photos'
+import { clearDayPhotos, syncDayPhotos } from './lib/dayPhotos'
 import { accountsEnabled, arrivedToSetPassword } from './lib/supabase'
 import { seedDemo, startOwnDemo } from './lib/demo'
 import { SAMPLE_PROFILE, applyAccent, getProfile, hasProfile, reloadProfile, setProfile } from './lib/profile'
@@ -48,12 +49,12 @@ function Main() {
   async function enterAccount(next: Mode = 'account') {
     // A guest's sample player or leftovers must not end up in the account. A guest's own player is kept and uploaded.
     const p = hasProfile() ? getProfile() : null
-    if (!p || p.sample) { clearLocalData(); await clearPhotos() }
+    if (!p || p.sample) { clearLocalData(); await clearPhotos(); await clearDayPhotos() }
     startSync()
     await Promise.race([pull(), new Promise((r) => setTimeout(r, 2500))]) // don't block on a slow network
     reloadProfile()
     const me = await currentUser()
-    if (me) void syncPhotos(me.id) // photos can arrive after the app is showing
+    if (me) { void syncPhotos(me.id); void syncDayPhotos(me.id) } // photos can arrive after the app is showing
     setProfiled(hasProfile())
     setMode(next)
     void acceptPendingInvite() // came from a friend's QR: you're friends now
