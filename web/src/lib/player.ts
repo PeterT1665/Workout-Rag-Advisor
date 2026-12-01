@@ -5,6 +5,7 @@ import { t } from '../i18n'
 import type { AudioDeps } from './audio'
 import { editableFrom } from './logic'
 import type { Block, Direction, Session, Settings, Step } from './types'
+import { dumbbellBlock, dumbbellFor, loadKit, saveKit, type Kit } from './equipment'
 
 export type PlayerState = {
   steps: Step[]
@@ -21,6 +22,7 @@ export type PlayerState = {
   cuesCalled: number
   drillsDone: number
   setMs: number // time in the current self-paced set (sets with reps)
+  asking: { blockIdx: number; name: string; kit: Kit } | null // waiting for Barbell or Dumbbells before this exercise starts
 }
 
 export type PlayerOptions = {
@@ -30,6 +32,7 @@ export type PlayerOptions = {
   rng?: Rng
   onFinish?: (s: PlayerState) => void
   resume?: Snapshot // continue a session saved before the app was closed or reloaded
+  askKit?: boolean // before each exercise that has a dumbbell version, wait for Barbell or Dumbbells (remembered as the next default)
   moves?: string[] // the player's signature skill moves, for drills where the app calls a move
 }
 
@@ -52,7 +55,7 @@ export function createPlayer(session: Session, opts: PlayerOptions) {
 
   let state: PlayerState = {
     steps, i: -1, running: false, remainingMs: 0, elapsed: 0, trained: 0, total: totalSeconds(steps),
-    cue: null, cueKey: 0, finished: false, startedAt: opts.resume?.startedAt ?? now(), cuesCalled: opts.resume?.cuesCalled ?? 0, drillsDone: 0, setMs: 0,
+    cue: null, cueKey: 0, finished: false, startedAt: opts.resume?.startedAt ?? now(), cuesCalled: opts.resume?.cuesCalled ?? 0, drillsDone: 0, setMs: 0, asking: null,
   }
   let endAt = 0
   let setStart = 0 // self-paced set: when it (re)started counting
@@ -64,6 +67,7 @@ export function createPlayer(session: Session, opts: PlayerOptions) {
   let lastNumber = 0
   let lastWord: string | null = null
   const drillsSeen = new Set<number>(opts.resume?.drills ?? [])
+  const decided = new Set<number>() // exercises whose equipment is settled (asked, or already passed before a reload)
   // real training time: counts while running, stops on pause
   let trainedMs = opts.resume?.trainedMs ?? 0
   let runFrom: number | null = null
@@ -139,13 +143,20 @@ export function createPlayer(session: Session, opts: PlayerOptions) {
     if (i >= steps.length) return finish()
     i = Math.max(0, i)
     const s = steps[i]
+    if (opts.askKit && s.type === 'work' && s.round === 1 && !decided.has(s.blockIdx) && dumbbellFor(s.name)) {
+      // wait here: the clock stays off until Barbell or Dumbbells is picked
+      clockOff()
+      set({ i, running: false, remainingMs: s.seconds * 1000, elapsed: elapsedAt(i, s.seconds * 1000), cue: null, setMs: 0, asking: { blockIdx: s.blockIdx, name: s.name, kit: loadKit() } })
+      audio.say(t('Barbell or dumbbells?'))
+      return
+    }
     if (s.type === 'work' && s.kind === 'drill') drillsSeen.add(s.blockIdx)
     const remainingMs = s.seconds * 1000
     endAt = now() + remainingMs
     setStart = now(); setDone = 0
     lastBeepSec = null
     clockOn()
-    set({ i, running: true, remainingMs, elapsed: elapsedAt(i, remainingMs), cue: null, setMs: 0 })
+    set({ i, running: true, remainingMs, elapsed: elapsedAt(i, remainingMs), cue: null, setMs: 0, asking: null })
     announce(i)
     if (s.type === 'work' && s.cue) scheduleCues(s.seconds, 3)
   }
@@ -169,7 +180,7 @@ export function createPlayer(session: Session, opts: PlayerOptions) {
   }
 
   function togglePause() {
-    if (state.finished) return
+    if (state.finished || state.asking) return
     if (state.running) {
       clearTimers()
       const paced = selfPaced(steps[state.i])
@@ -206,6 +217,7 @@ export function createPlayer(session: Session, opts: PlayerOptions) {
       const r = opts.resume
       if (r && r.i >= 0 && r.i < steps.length) {
         // back where it was, paused: the player taps Resume when ready
+        for (let k = 0; k <= r.i; k++) decided.add(steps[k].blockIdx)
         set({ i: r.i, running: false, remainingMs: r.remainingMs, elapsed: elapsedAt(r.i, r.remainingMs) })
       } else goto(0)
       tick = setInterval(update, TICK_MS)
@@ -214,6 +226,19 @@ export function createPlayer(session: Session, opts: PlayerOptions) {
       i: state.i, remainingMs: state.running ? Math.max(0, endAt - now()) : state.remainingMs,
       startedAt: state.startedAt, cuesCalled: state.cuesCalled, drills: [...drillsSeen], trainedMs: trainedNow(),
     }),
+    // Barbell or Dumbbells for the exercise that is waiting: dumbbells swap it for its dumbbell version, then it starts
+    chooseKit(kit: Kit) {
+      const a = state.asking
+      if (!a || state.finished) return
+      saveKit(kit)
+      decided.add(a.blockIdx)
+      if (kit === 'dumbbells') {
+        session = { ...session, blocks: session.blocks.map((b, k) => (k === a.blockIdx ? dumbbellBlock(b) : b)) }
+        steps = flattenSession(session)
+        set({ steps, total: totalSeconds(steps) })
+      }
+      goto(state.i)
+    },
     endEarly: () => finish(true),
     getSession: () => session,
     // the exercises not started yet, as they stand now (reorder, swap or remove them mid-session)

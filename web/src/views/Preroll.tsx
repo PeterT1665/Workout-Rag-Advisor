@@ -3,7 +3,6 @@ import { usePersonalImage } from '../lib/personal'
 import type { Session } from '../lib/types'
 import { t } from '../i18n'
 import { tr } from '../i18n/rich'
-import { hasBarbellWork, loadKit, saveKit, withDumbbells, type Kit } from '../lib/equipment'
 import { injurySafe, partLabel } from '../lib/injuries'
 
 // Kick-off moment: a short "KICK OFF" intro (rare event, so it gets the delight budget),
@@ -19,12 +18,10 @@ export function Preroll({ session: mine, quote, original, applied, onGo: start, 
   const session = useOriginal && original ? original : mine
   const bg = usePersonalImage('preroll.jpg')
   const [phase, setPhase] = useState<'intro' | 'leaving' | 'card'>('intro')
-  const swappable = hasBarbellWork(session)
-  const [kit, setKit] = useState<Kit>(loadKit)
-  // Barbell or dumbbells (remembered for next time), then anything that loads an injury on file is swapped out
-  const safe = injurySafe(swappable && kit === 'dumbbells' ? withDumbbells(session) : session)
-  const nothingToShow = !quote && !swappable && !safe.swaps.length && !safe.blocked && !applied?.length
-  const onGo = () => { if (swappable) saveKit(kit); start(safe.session) }
+  // anything that loads an injury on file is swapped out (barbell or dumbbells is asked before each exercise, in the player)
+  const safe = injurySafe(session)
+  const nothingToShow = !quote && !safe.swaps.length && !safe.blocked && !applied?.length
+  const onGo = () => start(safe.session)
 
   useEffect(() => {
     const total = reducedMotion() ? 400 : INTRO_MS
@@ -90,20 +87,6 @@ export function Preroll({ session: mine, quote, original, applied, onGo: start, 
                 <button onClick={() => setUseOriginal((u) => !u)} className="-my-1 min-h-9 shrink-0 rounded-full bg-white/15 px-3 text-xs font-semibold active:scale-95">{useOriginal ? t('Use my way') : t('Use the original')}</button>
               </div>
               {!useOriginal && <ul className="m-0 mt-1.5 list-none space-y-0.5 p-0 text-white/75">{applied.slice(0, 5).map((a) => <li key={a}>{a}</li>)}</ul>}
-            </div>
-          )}
-          {swappable && (
-            <div style={{ '--i': 3 } as React.CSSProperties}>
-              <p className="m-0 mb-2 text-sm text-white/70">{t('What can you get at the gym today?')}</p>
-              <div role="radiogroup" aria-label={t('Equipment')} className="grid grid-cols-2 gap-1 rounded-full bg-white/10 p-1 backdrop-blur-md">
-                {(['barbell', 'dumbbells'] as Kit[]).map((k) => (
-                  <button key={k} role="radio" aria-checked={kit === k} onClick={() => setKit(k)}
-                    className={`min-h-11 rounded-full font-display text-sm uppercase tracking-wide transition-colors duration-150 ${kit === k ? 'bg-white text-[#0a0c0b]' : 'text-white/80'}`}>
-                    {k === 'barbell' ? t('Barbell') : t('Dumbbells')}
-                  </button>
-                ))}
-              </div>
-              {kit === 'dumbbells' && <p className="m-0 mt-2 text-xs text-white/60">{t('Barbell and landmine lifts switch to their dumbbell versions for this session.')}</p>}
             </div>
           )}
           <button style={{ '--i': 4 } as React.CSSProperties} onClick={onGo}

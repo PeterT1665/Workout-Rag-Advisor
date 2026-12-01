@@ -232,4 +232,21 @@ describe('word cues (lib/cues.ts)', () => {
     expect(new Set(run(true).said).size).toBeGreaterThan(0)
     expect(run('numbers').said.every((x) => /^[1-9]$/.test(x))).toBe(true)
   })
+  test('askKit: waits before a barbell exercise, and Dumbbells swaps it for its dumbbell version', () => {
+    const gym: Session = { id: 'g', title: 'G', type: 'gym', summary: '', needs: [], blocks: [
+      { name: 'Warm', kind: 'warmup', work: 3 },
+      { name: 'Bench press', kind: 'drill', work: 10, rest: 5, rounds: 2, reps: '5' },
+    ] }
+    const { deps } = fakeAudio()
+    const p = createPlayer(gym, { audio: deps, getSettings: settings(), askKit: true })
+    p.start()
+    p.skip() // warm-up -> bench: it waits
+    expect(p.getState().asking?.name).toBe('Bench press')
+    expect(p.getState().running).toBe(false)
+    p.chooseKit('dumbbells')
+    expect(p.getState().asking).toBeNull()
+    expect(p.getState().running).toBe(true)
+    expect(p.getState().steps[p.getState().i].name).toBe('Dumbbell bench press')
+    p.stop()
+  })
 })

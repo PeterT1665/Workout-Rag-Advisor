@@ -161,6 +161,7 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
       audio: realAudio(() => settingsRef.current),
       getSettings: () => settingsRef.current,
       moves: profile.signatureMoves,
+      askKit: true,
       resume,
       onFinish: (st) => {
         learn(base, player.getSession() ?? session)

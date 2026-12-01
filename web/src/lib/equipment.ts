@@ -2,7 +2,7 @@
 // Chosen on the kick-off screen; the choice is remembered for the next session.
 import { EXERCISES, exerciseBlock } from './library'
 import { load, save } from './storage'
-import type { Session } from './types'
+import type { Block, Session } from './types'
 
 export type Kit = 'barbell' | 'dumbbells'
 export const loadKit = () => load<Kit>('equipment', 'barbell')
@@ -28,15 +28,16 @@ export const hasBarbellWork = (s: Session) => s.blocks.some((b) => !!dumbbellFor
 
 // The same session with dumbbells: swapped exercises take the dumbbell version's name, how-to, reps and set time,
 // and keep the session's own sets, rest and superset pairing.
+// One block with its dumbbell version (the same block when it has none).
+export function dumbbellBlock(b: Block): Block {
+  const alt = dumbbellFor(b.name)
+  const blk = alt && exerciseBlock(alt)
+  return blk ? { ...blk, rounds: b.rounds ?? blk.rounds, rest: b.rest ?? blk.rest, superset: b.superset } : b
+}
 export function withDumbbells(s: Session): Session {
   if (!hasBarbellWork(s)) return s
   return {
     ...s,
-    blocks: s.blocks.map((b) => {
-      const alt = dumbbellFor(b.name)
-      const blk = alt && exerciseBlock(alt)
-      if (!blk) return b
-      return { ...blk, rounds: b.rounds ?? blk.rounds, rest: b.rest ?? blk.rest, superset: b.superset }
-    }),
+    blocks: s.blocks.map(dumbbellBlock),
   }
 }

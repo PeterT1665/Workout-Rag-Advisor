@@ -48,6 +48,28 @@ export function PlayerView({ session: planned, player, onExit }: { session: Sess
 
   if (st.finished) return <FullTime session={session} st={st} onExit={onExit} />
   if (!step) return null
+  // barbell or dumbbells, asked right before an exercise that has a dumbbell version
+  if (st.asking) {
+    const a = st.asking
+    return (
+      <div className="fixed inset-0 z-30 grid place-items-center bg-bg px-5" role="dialog" aria-modal="true" aria-label={t('Barbell or dumbbells?')}>
+        <div className="w-full max-w-xl">
+          <p className="m-0 font-display text-sm uppercase text-muted">{t('Next exercise')}</p>
+          <h1 className="m-0 mt-1 font-display text-[clamp(2rem,9vw,3rem)] uppercase leading-[.95]">{t(a.name.replace(/\s*\([^)]*\)/g, ''))}</h1>
+          <p className="m-0 mt-3 text-muted">{t('Barbell or dumbbells?')}</p>
+          <div role="radiogroup" aria-label={t('Equipment')} className="mt-4 grid grid-cols-2 gap-3">
+            {(['barbell', 'dumbbells'] as const).map((k) => (
+              <button key={k} role="radio" aria-checked={a.kit === k} onClick={() => player.chooseKit(k)}
+                className={`min-h-16 rounded-[22px] font-display text-base uppercase tracking-wide transition-transform duration-150 active:scale-[0.96] ${a.kit === k ? 'bg-red text-on-red' : 'bg-surface'}`}>
+                {k === 'barbell' ? t('Barbell') : t('Dumbbells')}
+              </button>
+            ))}
+          </div>
+          <p className="m-0 mt-3 text-xs text-muted">{t('Barbell and landmine lifts switch to their dumbbell versions.')}</p>
+        </div>
+      </div>
+    )
+  }
 
   const isRest = step.type === 'rest'
   const paced = selfPaced(step) // a set with reps: their own pace, ends on Set done
