@@ -3,7 +3,7 @@ import { useSheet } from '../lib/useSheet'
 import { t } from '../i18n'
 
 // Bottom sheet: dimmed backdrop (tap to close), Escape closes, the page behind stays put.
-// A close button sits top right; the grab handle at the top pulls the sheet down to close it (past ~110px or a quick flick).
+// The grab handle at the very top pulls the sheet down to close it (past ~110px or a quick flick). No close button: a clean sheet.
 export function Sheet({ label, onClose, children, className = 'px-5 pt-5' }: { label: string; onClose: () => void; children: ReactNode; className?: string }) {
   useSheet(onClose)
   const [dy, setDy] = useState(0)
@@ -21,11 +21,9 @@ export function Sheet({ label, onClose, children, className = 'px-5 pt-5' }: { l
       <button aria-label={t('Close')} className="absolute inset-0 bg-black/60" style={{ opacity: Math.max(0.3, 1 - dy / 400) }} onClick={onClose} />
       <div className={`rise relative max-h-[90dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface pb-[max(16px,env(safe-area-inset-bottom))] ${className}`}
         style={{ transform: dy ? `translateY(${dy}px)` : undefined, transition: drag.current ? 'none' : 'transform 220ms var(--ease-out)' }}>
-        <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-1 flex h-9 touch-none items-center justify-center" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <span className="h-1.5 w-10 rounded-full bg-white/25" aria-hidden="true" />
+        <div className="sticky top-0 z-10 -mx-5 -mt-5 flex h-7 touch-none items-start justify-center pt-2" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <span className="h-1.5 w-10 rounded-full bg-white/30" aria-hidden="true" />
         </div>
-        <button onClick={onClose} aria-label={t('Close')}
-          className="absolute right-3 top-2 z-20 grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-lg leading-none text-muted active:scale-90">×</button>
         {children}
       </div>
     </div>

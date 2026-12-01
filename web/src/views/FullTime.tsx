@@ -39,13 +39,15 @@ function useCountUp(target: number, run: boolean) {
 
 // Football counters, − / +: only the ones this session's drills use. Shots are on target + missed (no goalkeeper in training);
 // corners are the on-target shots that went into a corner zone, so they can't pass the on-target count.
-type Counts = { onTarget: number; missed: number; corners: number; dribbles: number; passes: number; juggles: number }
-const NO_COUNTS: Counts = { onTarget: 0, missed: 0, corners: 0, dribbles: 0, passes: 0, juggles: 0 }
-type Kinds = { shooting: boolean; dribbling: boolean; passing: boolean; juggling: boolean }
-const kindsOf = (s: Session): Kinds => {
+export type Counts = { onTarget: number; missed: number; corners: number; dribbles: number; passes: number; juggles: number }
+export const NO_COUNTS: Counts = { onTarget: 0, missed: 0, corners: 0, dribbles: 0, passes: 0, juggles: 0 }
+export type Kinds = { shooting: boolean; dribbling: boolean; passing: boolean; juggling: boolean }
+export const kindsOf = (s: Session): Kinds => {
   const any = (re: RegExp, cat?: string[]) => s.blocks.some((b) => re.test(b.name) || (cat ?? []).includes(b.category ?? ''))
   return { shooting: any(/shoot|finish|volley|corner shot/i, ['finishing']), dribbling: any(/dribbl|weave|sole|skill move|1v1|fast feet|cone/i, ['ball-mastery', '1v1']), passing: any(/pass|wall/i, ['passing']), juggling: any(/juggl/i) }
 }
+// The counters again from a saved tally (editing a logged session).
+export const countsOf = (k?: Tally): Counts => ({ onTarget: k?.onTarget ?? 0, missed: Math.max(0, (k?.shots ?? 0) - (k?.onTarget ?? 0)), corners: k?.corners ?? 0, dribbles: k?.dribbles ?? 0, passes: k?.passes ?? 0, juggles: k?.juggles ?? 0 })
 export const tallyOf = (c: Counts): Tally | null => {
   const t: Tally = {}
   if (c.onTarget + c.missed) { t.shots = c.onTarget + c.missed; t.onTarget = c.onTarget; if (c.corners) t.corners = c.corners }
@@ -54,7 +56,7 @@ export const tallyOf = (c: Counts): Tally | null => {
   if (c.juggles) t.juggles = c.juggles
   return Object.keys(t).length ? t : null
 }
-function TallyBox({ counts, kinds, onChange }: { counts: Counts; kinds: Kinds; onChange: (c: Counts) => void }) {
+export function TallyBox({ counts, kinds, onChange }: { counts: Counts; kinds: Kinds; onChange: (c: Counts) => void }) {
   const set = (k: keyof Counts, d: number) => {
     const n = { ...counts, [k]: Math.max(0, Math.min(k === 'juggles' ? 999 : 200, counts[k] + d)) }
     if (k === 'onTarget') n.corners = Math.min(n.corners, n.onTarget)

@@ -7,6 +7,7 @@ import { bestsFrom, planLifts, scoreLifts, type LiftLog } from '../lib/lifts'
 import { editHistory, loadHistory, type HistoryEntry } from '../lib/storage'
 import { templateFor, toSession } from '../lib/library'
 import { bodyWeight } from '../lib/body'
+import { NO_COUNTS, TallyBox, countsOf, kindsOf, tallyOf, type Kinds } from './FullTime'
 import { t } from '../i18n'
 
 // One logged session: minutes, effort, load, and every set. Sets and effort can be added or fixed later.
@@ -22,10 +23,14 @@ export function SessionSheet({ entry, date, onClose, onSaved }: { entry: History
   const [lifts, setLifts] = useState<LiftLog[]>(planned)
   const [rpe, setRpe] = useState<number | null>(entry.rpe ?? null)
   const canLog = lifts.length > 0
+  // football: the counters (shots on target, dribbles, wall passes, juggles) can be added or fixed like a gym session's sets
+  const kinds: Kinds | null = entry.type === 'football' ? (() => { const k = tpl ? kindsOf(toSession(tpl)) : null; return k && Object.values(k).some(Boolean) ? k : { shooting: true, dribbling: true, passing: true, juggling: true } })() : null
+  const [counts, setCounts] = useState(() => (entry.tally ? countsOf(entry.tally) : NO_COUNTS))
+  const t0 = entry.tally, hasCounts = !!t0 && Object.values(t0).some(Boolean)
 
   const save = () => {
     if (!rpe) return
-    editHistory(entry, { rpe, lifts, bw: entry.bw ?? bodyWeight() })
+    editHistory(entry, { rpe, lifts, bw: entry.bw ?? bodyWeight(), ...(kinds ? { tally: tallyOf(counts) ?? {} } : {}) })
     onSaved()
   }
 
@@ -48,10 +53,17 @@ export function SessionSheet({ entry, date, onClose, onSaved }: { entry: History
             <p className="m-0 mt-2 text-sm text-muted">{t('Effort {e}: you said {rpe}, your sets say {m}.', { e: entry.effort ?? entry.rpe, rpe: entry.rpe, m: scored.measured })}</p>
           )}
           {scored.lifts.length > 0 && <div className="mt-4"><LiftSummary lifts={scored.lifts} /></div>}
+          {hasCounts && (
+            <ul className="m-0 mt-4 grid list-none grid-cols-3 gap-2 p-0 text-center">
+              {([[t('On target'), t0?.shots ? `${t0.onTarget ?? 0}/${t0.shots}` : ''], [t('In a corner'), t0?.corners], [t('Clean dribbles'), t0?.dribbles], [t('Wall passes'), t0?.passes], [t('Juggles'), t0?.juggles]] as [string, string | number | undefined][]).filter(([, v]) => v).map(([k, v]) => (
+                <li key={k} className="rounded-2xl bg-surface-2 px-2 py-2.5"><span className="block font-display text-lg tabular-nums leading-tight">{v}</span><span className="block text-[11px] text-muted">{k}</span></li>
+              ))}
+            </ul>
+          )}
           {!entry.rpe && <p className="m-0 mt-4 text-sm text-muted">{t('No check-in for this session yet.')}</p>}
-          {(canLog || !entry.rpe) && (
+          {(canLog || !entry.rpe || kinds) && (
             <Button block className="mt-4" onClick={() => setEditing(true)}>
-              {entry.lifts?.length ? t('Edit sets and effort') : canLog ? t('Add your sets') : t('Add your effort')}
+              {entry.lifts?.length ? t('Edit sets and effort') : canLog ? t('Add your sets') : kinds ? (hasCounts ? t('Edit counts and effort') : t('Add your counts')) : t('Add your effort')}
             </Button>
           )}
           <Button block variant="ghost" className="mt-2" onClick={onClose}>{t('Close')}</Button>
@@ -61,6 +73,10 @@ export function SessionSheet({ entry, date, onClose, onSaved }: { entry: History
           {canLog && <>
             <h3 className="m-0 mt-5 mb-2 font-semibold">{t('Your sets')}</h3>
             <LiftsEditor lifts={lifts} onChange={setLifts} />
+          </>}
+          {kinds && <>
+            <h3 className="m-0 mt-5 mb-2 font-semibold">{t('Your drills')}</h3>
+            <TallyBox counts={counts} kinds={kinds} onChange={setCounts} />
           </>}
           <h3 className="m-0 mt-5 mb-2 font-semibold">{t('How hard was the whole session?')}{rpe ? <span className="ml-2 font-normal text-muted">{effortWord(rpe)}</span> : null}</h3>
           <div className="grid grid-cols-5 gap-2">

@@ -103,15 +103,19 @@ export function WeekGuide({ plan, games }: { plan: WeekPlan; games: Game[] }) {
               </div>
             )}
 
-            <h3 className="m-0 mt-6 mb-2 font-display text-sm uppercase text-muted">{t('The rules')}</h3>
-            <ul className="m-0 flex list-none flex-col gap-3 p-0">
-              {RULES().map((r) => (
-                <li key={r.title}>
-                  <p className="m-0 font-semibold">{r.title}</p>
-                  <p className="m-0 mt-0.5 text-sm text-muted">{r.body}</p>
-                </li>
-              ))}
-            </ul>
+            <details className="group mt-5 rounded-2xl bg-surface-2">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 font-display text-sm uppercase [&::-webkit-details-marker]:hidden">
+                {t('The rules')}<span className="text-muted transition-transform duration-150 group-open:rotate-180" aria-hidden="true">▾</span>
+              </summary>
+              <ul className="m-0 flex list-none flex-col gap-3 px-4 pb-4 pt-1">
+                {RULES().map((r) => (
+                  <li key={r.title}>
+                    <p className="m-0 font-semibold">{r.title}</p>
+                    <p className="m-0 mt-0.5 text-sm text-muted">{r.body}</p>
+                  </li>
+                ))}
+              </ul>
+            </details>
 
             <Button block className="mt-5" onClick={() => setOpen(false)}>{t('Got it')}</Button>
         </Sheet>
