@@ -371,7 +371,7 @@ function FriendSheet({ p, photo, you, onClose, onRemove }: { p: TeamProfile; pho
   const hide = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' } as const
   if (full) return (
     <Sheet label={t("{name}'s profile", { name: profile.name })} onClose={onClose}>
-      <FriendProfile p={p} name={profile.name} onBack={() => setFull(false)} />
+      <FriendProfile p={p} name={profile.name} onBack={() => { setFull(false); setOver(false) }} />
     </Sheet>
   )
   return (

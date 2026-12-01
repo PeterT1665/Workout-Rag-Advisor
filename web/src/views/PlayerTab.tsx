@@ -186,7 +186,7 @@ function TrainingLog({ history, photos, full, onOpen }: { history: HistoryEntry[
             {list.map((h, i) => (
               <li key={`${h.date}-${h.id}-${i}`}>
                 <button onClick={() => onOpen(h)} className="block w-full active:scale-[0.98]" aria-label={`${t(h.title)}, ${fmtDate(h.date)}`}>
-                  <PhotoFace kind={kindOf(h)} photo={photos[h.date]} title={t(h.title)} dim={!counts(h)}
+                  <PhotoFace kind={kindOf(h)} photo={photos[`${h.date}_${h.id}`] ?? photos[h.date]} title={t(h.title)} dim={!counts(h)}
                     sub={`${fmtDate(h.date)} · ${t('{n} min', { n: h.minutes })}${h.load ? ` · ${t('load')} ${h.load}` : ''}`}>
                     {!counts(h) && <span className="absolute top-3 right-2.5 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold">{t("Under {n} min: doesn't count", { n: minFor(h.type) })}</span>}
                   </PhotoFace>

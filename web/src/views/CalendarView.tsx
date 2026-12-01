@@ -11,6 +11,7 @@ import { loadImage, setDayPhoto, useDayPhotos } from '../lib/dayPhotos'
 import { CropSheet } from '../components/CropSheet'
 import { FlipPhotoCard, PhotoFace } from '../components/SessionCard'
 import type { HistoryEntry } from '../lib/storage'
+import type { LiftLog } from '../lib/lifts'
 import { locale, t } from '../i18n'
 
 const ymd = (d: Date) => d.toLocaleDateString('en-CA')
@@ -80,7 +81,7 @@ export function CalendarView({ history, matches, streak, onBack }: { history: Hi
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [mode, setMode] = useState<'plan' | 'games'>('plan')
   const [picked, setPicked] = useState<string | null>(null)
-  const [sharing, setSharing] = useState<ShareItem | null>(null)
+  const [sharing, setSharing] = useState<{ item: ShareItem; photo?: string } | null>(null)
   const games = resultStreaks(matches)
   const gameTone = games.wins > 1 ? 'wins' as const : 'unbeaten' as const // a win streak burns purple, unbeaten blue
   const byDay = useMemo(() => { const m = new Map<string, HistoryEntry[]>(); for (const h of history) if (counts(h)) m.set(h.date, [...(m.get(h.date) ?? []), h]); return m }, [history])
@@ -101,11 +102,13 @@ export function CalendarView({ history, matches, streak, onBack }: { history: Hi
   }
   const kg = latestBody(p)?.kg ?? 70
   const accent = ACCENTS.find((a) => a.id === p.accent)?.hex ?? '#e01b35'
-  const itemsFor = (day: string): ShareItem[] => [
-    ...history.filter((h) => h.date === day && !h.deleted).map((h) => sessionShare(h, history, kg)),
-    ...matches.filter((m) => m.date === day).map(matchShare),
-    ...(p.ratings?.date === day ? [ratingShare(p.ratings)] : []),
+  // a day's cards: each session, game or rating session, with its own photo (falls back to the day's photo)
+  const cardsFor = (day: string): DayCard[] => [
+    ...history.filter((h) => h.date === day && !h.deleted).map((h) => ({ item: sessionShare(h, history, kg), entry: h, key: `${day}_${h.id}` })),
+    ...matches.filter((m) => m.date === day).map((m) => ({ item: matchShare(m), key: `${day}_match` })),
+    ...(p.ratings?.date === day ? [{ item: ratingShare(p.ratings), key: `${day}_rating` }] : []),
   ]
+  const tilePhoto = (day: string, done?: HistoryEntry[]) => photos[day] ?? (done ? photos[`${day}_${done[0].id}`] : undefined)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label={t('Streak calendar')}>
@@ -145,7 +148,7 @@ export function CalendarView({ history, matches, streak, onBack }: { history: Hi
                 {cells.map((key, i) => {
                   if (!key) return <span key={i} />
                   const future = key > todayKey
-                  const done = byDay.get(key), game = matchOn.get(key), photo = photos[key]
+                  const done = byDay.get(key), game = matchOn.get(key), photo = tilePhoto(key, done)
                   const status = st[key]
                   const run = mode === 'plan' ? runEnd(key) : 0
                   const res = game ? resultOf(game) : null
@@ -174,60 +177,86 @@ export function CalendarView({ history, matches, streak, onBack }: { history: Hi
               </div>
               {mode === 'plan'
                 ? <p className="m-0 mt-4 text-center text-xs text-white/50">{t('Gold frame: trained. Dot: rest day kept. Flame: game day.')}</p>
-                : <GameList matches={matches} onShare={(m) => setSharing(matchShare(m))} />}
+                : <GameList matches={matches} onShare={(m) => setSharing({ item: matchShare(m), photo: photos[`${m.date}_match`] ?? photos[m.date] })} />}
             </div>
           </>
         ) : (
-          <DayDetail day={picked} items={itemsFor(picked)} photo={photos[picked]} kept={st[picked] === 'kept'} trained={byDay.has(picked)} onBack={() => setPicked(null)} onShare={setSharing} />
+          <DayDetail day={picked} cards={cardsFor(picked)} photos={photos} kept={st[picked] === 'kept'} onBack={() => setPicked(null)} onShare={(item, photo) => setSharing({ item, photo })} />
         )}
       </div>
-      {sharing && <ShareSheet item={sharing} photo={photos[sharing.date]} streak={streak.days} games={games} accent={accent} onClose={() => setSharing(null)} />}
+      {sharing && <ShareSheet item={sharing.item} photo={sharing.photo} streak={streak.days} games={games} accent={accent} onClose={() => setSharing(null)} />}
     </div>
   )
 }
 
-// A day: each session (or game, or rating session) is a square card with the day's photo, darkened; tap turns it over to
-// the log. Two sessions, two cards side by side (swipe).
-function DayDetail({ day, items, photo, kept, trained, onBack, onShare }: { day: string; items: ShareItem[]; photo?: string; kept: boolean; trained: boolean; onBack: () => void; onShare: (i: ShareItem) => void }) {
-  const many = items.length > 1
+type DayCard = { item: ShareItem; entry?: HistoryEntry; key: string }
+const top = (l: LiftLog) => { const s = l.sets.filter((x) => x.reps).sort((a, b) => (b.kg ?? 0) - (a.kg ?? 0))[0]; return s ? `${s.kg ? `${s.kg} kg × ` : ''}${s.reps}` : '' }
+
+// The back of a day card: the session's log, shorter than the training log's sheet (numbers, sets, counts), then share.
+function CardLog({ c, onShare, onPhoto }: { c: DayCard; onShare: () => void; onPhoto: (f: File) => void }) {
+  const h = c.entry, tl = h?.tally
+  const lifts = (h?.lifts ?? []).filter((l) => l.sets.some((x) => x.reps))
+  const counts = tl ? ([[t('On target'), tl.shots ? `${tl.onTarget ?? 0}/${tl.shots}` : ''], [t('In a corner'), tl.corners], [t('Clean dribbles'), tl.dribbles], [t('Wall passes'), tl.passes], [t('Juggles'), tl.juggles]] as [string, string | number | undefined][]).filter(([, v]) => v) : []
+  const rows: [string, string][] = h
+    ? [...lifts.slice(0, 5).map((l) => [t(l.name), `${l.sets.length}× · ${top(l)}`] as [string, string]), ...counts.map(([k, v]) => [k, String(v)] as [string, string])]
+    : c.item.stats.map((x) => [x.label, x.value])
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  return (
+    <div className="flex h-full flex-col">
+      <p className="m-0 line-clamp-2 font-display text-lg uppercase leading-tight">{c.item.title}</p>
+      {h && (
+        <dl className="m-0 mt-3 grid grid-cols-3 divide-x divide-white/10 rounded-[14px] bg-white/[.06] py-2 text-center">
+          {[[t('Minutes'), String(h.minutes)], [t('Effort'), h.effort ? h.effort.toFixed(1) : h.rpe ? String(h.rpe) : '–'], [t('Load'), h.load ? String(h.load) : '–']].map(([k, v]) => (
+            <div key={k}><dd className="m-0 font-display text-lg tabular-nums leading-tight">{v}</dd><dt className="text-[11px] text-white/55">{k}</dt></div>
+          ))}
+        </dl>
+      )}
+      <dl className="m-0 mt-2 flex min-h-0 flex-1 flex-col overflow-hidden">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex items-baseline justify-between gap-3 border-b border-white/10 py-1.5">
+            <dt className="min-w-0 truncate text-sm text-white/70">{k}</dt>
+            <dd className="m-0 shrink-0 font-display text-sm tabular-nums">{v}</dd>
+          </div>
+        ))}
+        {h && !rows.length && <p className="m-0 mt-2 text-xs text-white/50">{c.item.stats.map((x) => `${x.label} ${x.value}`).join(' · ')}</p>}
+        {lifts.length > 5 && <p className="m-0 mt-1 text-xs text-white/50">{t('+{n} more in the training log', { n: lifts.length - 5 })}</p>}
+      </dl>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <label onClick={stop} className="flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-xs font-semibold active:scale-95">
+          {t('Change photo')}
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = '' }} />
+        </label>
+        <button onClick={(e) => { stop(e); onShare() }} className="min-h-10 rounded-full bg-white font-display text-xs uppercase tracking-wide text-black active:scale-95">{t('Share')}</button>
+      </div>
+    </div>
+  )
+}
+
+// A day: each session (or game, or rating session) is a card with its own photo, darkened; tap turns it over to the log,
+// tap again turns it back. Two sessions, two cards side by side (swipe).
+function DayDetail({ day, cards, photos, kept, onBack, onShare }: { day: string; cards: DayCard[]; photos: Record<string, string>; kept: boolean; onBack: () => void; onShare: (i: ShareItem, photo?: string) => void }) {
+  const many = cards.length > 1
+  const photoOf = (c: DayCard) => photos[c.key] ?? photos[day]
   return (
     <div className="overflow-y-auto p-4">
       <div className="flex items-center gap-2">
         <button onClick={onBack} aria-label={t('Back')} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-lg active:scale-95">‹</button>
         <p className="m-0 min-w-0 flex-1 font-semibold first-letter:uppercase">{longDate(day)}</p>
-        {many && <span className="shrink-0 text-xs text-white/55">{t('{n} sessions · swipe', { n: items.length })}</span>}
+        {many && <span className="shrink-0 text-xs text-white/55">{t('{n} sessions · swipe', { n: cards.length })}</span>}
       </div>
-      {!items.length && <p className="m-0 mt-3 rounded-[18px] bg-white/[.06] p-4 text-sm text-white/70">{kept ? t('Rest day: the plan said rest, so it counts.') : t('Nothing logged this day.')}</p>}
-      {!!items.length && (
+      {!cards.length && <p className="m-0 mt-3 rounded-[18px] bg-white/[.06] p-4 text-sm text-white/70">{kept ? t('Rest day: the plan said rest, so it counts.') : t('Nothing logged this day.')}</p>}
+      {!!cards.length && (
         <ul className={`m-0 mt-3 list-none p-0 ${many ? '-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]' : ''}`}>
-          {items.map((it, i) => (
-            <li key={i} className={many ? 'w-[86%] shrink-0 snap-center' : ''}>
-              <FlipPhotoCard label={it.title}
-                front={<PhotoFace kind={it.kind} photo={photo} title={it.title} sub={it.stats.slice(0, 2).map((s) => `${s.label} ${s.value}`).join(' · ')} />}
-                back={<>
-                  <p className="m-0 pr-9 font-display text-lg uppercase leading-tight">{it.title}</p>
-                  <dl className="m-0 mt-3 flex flex-col gap-1.5">
-                    {it.stats.map((s) => (
-                      <div key={s.label} className="flex items-baseline justify-between gap-3 border-b border-white/10 pb-1.5">
-                        <dt className="text-sm text-white/65">{s.label}</dt>
-                        <dd className="m-0 font-display text-base tabular-nums">{s.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {it.stats.some((s) => s.label === t('Calories')) && <p className="m-0 mt-2 text-[11px] text-white/50">{t('Calories are an estimate. Watches usually read lifting higher: they use heart rate, which stays up between sets.')}</p>}
-                  <button onClick={() => onShare(it)} className="mt-3 min-h-10 w-full rounded-full bg-white font-display text-xs uppercase tracking-wide text-black active:scale-95">{t('Share')}</button>
-                </>} />
+          {cards.map((c) => (
+            <li key={c.key} className={many ? 'w-[84%] shrink-0 snap-center' : ''}>
+              <FlipPhotoCard label={c.item.title} aspect="aspect-[3/4]"
+                front={<PhotoFace kind={c.item.kind} photo={photoOf(c)} fit="contain" aspect="aspect-[3/4]" title={c.item.title} sub={c.item.stats.slice(0, 2).map((x) => `${x.label} ${x.value}`).join(' · ')} />}
+                back={<CardLog c={c} onShare={() => onShare(c.item, photoOf(c))} onPhoto={(f) => void setDayPhoto(c.key, f)} />} />
             </li>
           ))}
         </ul>
       )}
-      {(trained || photo) && (
-        <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-white/10 text-sm font-semibold active:scale-[0.98]">
-          {photo ? t('Change photo') : t('Add a photo of this day')}
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void setDayPhoto(day, f) }} />
-        </label>
-      )}
-      {!!items.length && <p className="m-0 mt-2 text-center text-xs text-white/45">{t('Tap a card to see the log.')}</p>}
+      {!!cards.length && <p className="m-0 mt-2 text-center text-xs text-white/45">{t('Tap a card to see the log.')}</p>}
     </div>
   )
 }

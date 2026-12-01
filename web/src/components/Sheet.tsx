@@ -22,7 +22,7 @@ export function SheetPanel({ onClose, className = '', as = 'div', onSubmit, chil
     <Tag onSubmit={onSubmit} className={`rise relative w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface ${className}`}
       style={{ transform: dy ? `translateY(${dy}px)` : undefined, transition: drag.current ? 'none' : 'transform 220ms var(--ease-out)' }}>
       <div className="sticky top-0 z-10 h-0">
-        <div className="absolute inset-x-0 top-0 flex h-8 touch-none items-start justify-center pt-2.5" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <div className="absolute top-0 left-1/2 flex h-8 w-28 -translate-x-1/2 touch-none items-start justify-center pt-2.5" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <span className="h-1.5 w-10 rounded-full bg-white/30" aria-hidden="true" />
         </div>
       </div>
