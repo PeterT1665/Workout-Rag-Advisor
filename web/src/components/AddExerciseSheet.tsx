@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SheetPanel } from './Sheet'
 import { Button } from './ui'
 import { useSheet } from '../lib/useSheet'
 import { addMyExercise, type MyExercise } from '../lib/myExercises'
@@ -21,9 +22,7 @@ export function AddExerciseSheet({ sport: first, onAdded, onClose }: { sport: Sp
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={t('Add your own exercise')}>
       <button aria-label={t('Close')} className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <form onSubmit={(e) => { e.preventDefault(); if (ok) onAdded(addMyExercise({ name, parts, how, sport })) }}
-        className="rise relative max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-surface-2" aria-hidden="true" />
+      <SheetPanel as="form" onSubmit={(e) => { e.preventDefault(); if (ok) onAdded(addMyExercise({ name, parts, how, sport })) }} onClose={onClose} className="max-h-[92dvh] px-5 pt-8 pb-[max(20px,env(safe-area-inset-bottom))]">
         <h2 className="m-0 font-display text-xl uppercase leading-tight">{t('Add your own exercise')}</h2>
         <p className="m-0 mt-1 text-sm text-muted">{t('Use it in your sessions straight away. It also goes to the team as a request: we build its 3D demo and add it to the library for everyone.')}</p>
 
@@ -59,7 +58,7 @@ export function AddExerciseSheet({ sport: first, onAdded, onClose }: { sport: Sp
           <Button type="button" variant="ghost" className="flex-1 bg-surface-2" onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" className="flex-[1.4]" disabled={!ok}>{t('Add exercise')}</Button>
         </div>
-      </form>
+      </SheetPanel>
     </div>
   )
 }

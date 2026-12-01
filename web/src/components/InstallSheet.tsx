@@ -1,4 +1,5 @@
 import { Button } from './ui'
+import { SheetPanel } from './Sheet'
 import { useState } from 'react'
 import { inAppBrowser, isIOS, openInBrowser } from '../lib/install'
 import { t } from '../i18n'
@@ -19,8 +20,7 @@ export function InstallSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={t('Install the app')}>
       <button aria-label={t('Close')} className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="rise relative w-full max-w-xl rounded-t-[28px] bg-surface px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-surface-2" aria-hidden="true" />
+      <SheetPanel onClose={onClose} className="px-5 pt-8 pb-[max(20px,env(safe-area-inset-bottom))]">
         <h2 className="m-0 font-display text-2xl uppercase leading-none">{inApp ? t('Open in your browser first') : t('Add to Home Screen')}</h2>
         <p className="m-0 mt-2 text-sm text-muted">{inApp ? t("This app's browser can't install it.") : t('Full screen, works offline at the field.')}</p>
         <ol className="m-0 mt-5 flex list-none flex-col gap-4 p-0">
@@ -35,7 +35,7 @@ export function InstallSheet({ onClose }: { onClose: () => void }) {
         {inApp && <Button block variant="ghost" className="mt-3 bg-surface-2" onClick={async () => { try { await navigator.clipboard.writeText(location.href); setCopied(true) } catch { /* no clipboard: the steps still work */ } }}>{copied ? t('Link copied. Paste it in your browser.') : t('Copy link')}</Button>}
         <Button block variant="ghost" className="mt-3 bg-surface-2" onClick={onClose}>{t('Got it')}</Button>
 
-      </div>
+      </SheetPanel>
     </div>
   )
 }

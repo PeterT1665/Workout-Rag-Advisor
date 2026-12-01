@@ -1,4 +1,5 @@
 import { Button, Pill } from './ui'
+import { SheetPanel } from './Sheet'
 import { useSheet } from '../lib/useSheet'
 import { CATEGORY_LABELS, drillPhoto, drillStill } from '../lib/library'
 import { fmtReps } from '../lib/logic'
@@ -16,7 +17,7 @@ export function DrillSheet({ block: b, onClose, onSession }: { block: Block; onC
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={name}>
       <button aria-label={t('Close')} className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="rise relative max-h-[88dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface pb-[max(20px,env(safe-area-inset-bottom))]">
+      <SheetPanel onClose={onClose} className="max-h-[88dvh] pb-[max(20px,env(safe-area-inset-bottom))]">
         {/* with a 3D demo (it plays further down), no stock photo on top: the pills, then the name */}
         {drillStill(b.name) ? (
           <div className="flex gap-1.5 px-5 pt-5 pb-6">
@@ -51,7 +52,7 @@ export function DrillSheet({ block: b, onClose, onSession }: { block: Block; onC
 
           </div>
         </div>
-      </div>
+      </SheetPanel>
     </div>
   )
 }

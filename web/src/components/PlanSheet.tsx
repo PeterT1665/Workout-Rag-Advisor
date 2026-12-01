@@ -1,4 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
+import { SheetPanel } from './Sheet'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button } from './ui'
 import { DragList, type GripProps } from './DragList'
@@ -78,7 +79,7 @@ export function PlanSheet({ player, onClose }: { player: Player; onClose: () => 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={t('Session plan')}>
       <button aria-label={t('Close')} className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="rise relative flex max-h-[90dvh] w-full max-w-xl flex-col rounded-t-[28px] bg-surface pb-[max(16px,env(safe-area-inset-bottom))]">
+      <SheetPanel onClose={onClose} className="flex max-h-[90dvh] flex-col pb-[max(16px,env(safe-area-inset-bottom))]">
         <div className="px-5 pt-5">
           <h2 className="m-0 font-display text-xl uppercase">{t('Session plan')}</h2>
           <p className="m-0 mt-1 text-sm text-muted">{t('Hold ⋮⋮ to move an exercise. Change the sets, pair two into a superset, swap one if the kit is taken, or add more.')}</p>
@@ -141,7 +142,7 @@ export function PlanSheet({ player, onClose }: { player: Player; onClose: () => 
         <div className="px-5 pt-3">
           <Button block onClick={onClose}>{t('Back to the session')}</Button>
         </div>
-      </div>
+      </SheetPanel>
     </div>
   )
 }

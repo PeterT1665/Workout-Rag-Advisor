@@ -1,4 +1,5 @@
 import { Button, Pill } from './ui'
+import { SheetPanel } from './Sheet'
 import { useSheet } from '../lib/useSheet'
 import { isMine } from '../lib/library'
 import { DAYS } from '../lib/weekplan'
@@ -37,8 +38,7 @@ export function DayPicker({ day, planned, current, library, md, onPick, onClose 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={t('Change {day}', { day: DAYS[day] })}>
       <button aria-label={t('Close')} className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="rise relative max-h-[86dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-surface-2" aria-hidden="true" />
+      <SheetPanel onClose={onClose} className="max-h-[86dvh] px-5 pt-8 pb-[max(20px,env(safe-area-inset-bottom))]">
         <h2 className="m-0 font-display text-2xl uppercase">{DAYS[day]}</h2>
         <p className="m-0 mt-1 text-sm text-muted">{t('Planned: {what}', { what: planned })}{md ? ` · ${md}` : ''}</p>
         {md === 'MD-1' && <p className="m-0 mt-3"><Pill tone="red">{t('Day before a game: keep it light')}</Pill></p>}
@@ -57,7 +57,7 @@ export function DayPicker({ day, planned, current, library, md, onPick, onClose 
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">{g.items.map(row)}</ul>
           </section>
         ))}
-      </div>
+      </SheetPanel>
     </div>
   )
 }

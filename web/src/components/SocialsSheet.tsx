@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SheetPanel } from './Sheet'
 import { Button } from './ui'
 import { useSheet } from '../lib/useSheet'
 import { SOCIALS, cleanSocial, socialLink, type SocialId, type Socials } from '../lib/socials'
@@ -22,9 +23,7 @@ export function SocialsSheet({ current, onSaved, onClose }: { current: Socials; 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={t('Your socials')}>
       <button aria-label={t('Close')} className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <form onSubmit={(e) => { e.preventDefault(); if (!bad.length) void save() }}
-        className="rise relative max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-surface-2" aria-hidden="true" />
+      <SheetPanel as="form" onSubmit={(e) => { e.preventDefault(); if (!bad.length) void save() }} onClose={onClose} className="max-h-[92dvh] px-5 pt-8 pb-[max(20px,env(safe-area-inset-bottom))]">
         <h2 className="m-0 font-display text-xl uppercase leading-tight">{t('Your socials')}</h2>
         <p className="m-0 mt-1 text-sm text-muted">{t('Only your friends see these. They can message you there and make a group chat for training.')}</p>
         <div className="mt-4 flex flex-col gap-3">
@@ -49,7 +48,7 @@ export function SocialsSheet({ current, onSaved, onClose }: { current: Socials; 
           <Button type="button" variant="ghost" className="flex-1 bg-surface-2" onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" className="flex-[1.4]" disabled={busy || bad.length > 0}>{t('Save')}</Button>
         </div>
-      </form>
+      </SheetPanel>
     </div>
   )
 }

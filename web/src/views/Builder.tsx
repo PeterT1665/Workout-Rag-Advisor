@@ -1,4 +1,5 @@
 import { getProfile } from '../lib/profile'
+import { SheetPanel } from '../components/Sheet'
 import { useState } from 'react'
 import { DragList, type GripProps } from '../components/DragList'
 import { moveUnit, unitsOf } from '../lib/units'
@@ -226,8 +227,7 @@ function ExerciseSheet({ e, n, onAdd, onRemove, onClose }: { e: Exercise; n: num
     <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={e.name}
       onKeyDown={(ev) => ev.key === 'Escape' && onClose()}>
       <button aria-label={t('Close details')} className="absolute inset-0 bg-black/55" onClick={onClose} />
-      <div className="rise relative max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-surface px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-surface-2" aria-hidden="true" />
+      <SheetPanel onClose={onClose} className="max-h-[88dvh] px-5 pt-8 pb-[max(20px,env(safe-area-inset-bottom))]">
         <h2 className="m-0 font-display text-xl uppercase leading-tight">{e.name}</h2>
         <p className="mt-1 mb-3 font-display text-sm tabular-nums text-muted">
           {CATEGORY_LABELS[e.category]} · {e.rounds ?? 1} × {e.reps ? fmtReps(e.reps) : fmtSec(e.work)}{e.rest ? ` · ${fmtSec(e.rest)} rest` : ''}
@@ -245,7 +245,7 @@ function ExerciseSheet({ e, n, onAdd, onRemove, onClose }: { e: Exercise; n: num
           <Button variant="ghost" size="sm" className="bg-surface-2" onClick={onClose}>{t('Close')}</Button>
           <AddRemove big name={e.name} n={n} onAdd={onAdd} onRemove={onRemove} />
         </div>
-      </div>
+      </SheetPanel>
     </div>
   )
 }
