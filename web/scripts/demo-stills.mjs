@@ -1,16 +1,26 @@
 // Card pictures from the 3D demos: one still per move (3:4) into public/demo-still/<move>.jpg, plus a contact sheet to check them.
-//   npm run dev -- --port 8096   (in another terminal), then: npm run demo:stills -- <move,ids or all> <contact-sheet prefix, not inside the repo>
+//   npm run demo:stills                     the moves that have no still yet (the usual case; starts its own server)
+//   npm run demo:stills -- <move,ids|all>   redraw those; an optional second argument sets the contact-sheet prefix (not inside the repo)
 // The frame is the move's `still` (0–1 of the loop) if it has one, else its most bent key: usually the bottom of the rep.
 import { chromium } from 'playwright-core'
-import { mkdirSync, writeFileSync } from 'node:fs'
-const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : null
-const sheet = process.argv[3] ?? '/tmp/stills'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { createServer } from 'vite'
+const arg = process.argv[2] ?? 'missing'
+const sheet = process.argv[3] ?? `${tmpdir()}/stills`
 const dir = new URL('../public/demo-still/', import.meta.url)
 mkdirSync(dir, { recursive: true })
+const server = await createServer({ server: { port: 8096 }, logLevel: 'error' })
+await server.listen()
+const url = `${server.resolvedUrls.local[0]}?app=1`
+const only = arg === 'all' ? null : arg === 'missing'
+  ? Object.keys((await server.ssrLoadModule('/src/lib/demo3d/moves.ts')).MOVES).filter((id) => !existsSync(new URL(`${id}.jpg`, dir)))
+  : arg.split(',')
+if (only && !only.length) { console.log('no stills missing'); await server.close(); process.exit(0) }
 const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--enable-gpu'] })
 const p = await (await b.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1 })).newPage()
 const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-await p.goto('http://localhost:8096/?app=1'); await p.waitForTimeout(800); await p.evaluate(() => import('/src/lib/demo3d/scene.ts')).catch(() => {}); await p.waitForTimeout(3000); await p.goto('http://localhost:8096/?app=1'); await p.waitForTimeout(1200)
+await p.goto(url); await p.waitForTimeout(800); await p.evaluate(() => import('/src/lib/demo3d/scene.ts')).catch(() => {}); await p.waitForTimeout(3000); await p.goto(url); await p.waitForTimeout(1200)
 const rows = await p.evaluate(async ({ only }) => {
   const { createDemo } = await import('/src/lib/demo3d/scene.ts')
   const { MOVES } = await import('/src/lib/demo3d/moves.ts')
@@ -35,5 +45,6 @@ for (let i = 0; i * per < rows.length; i++) {
   await p.setContent(`<body style="margin:4px;background:#000;width:1370px">${html}</body>`); await p.waitForTimeout(200)
   await p.screenshot({ path: `${sheet}-${i}.jpg`, fullPage: true, type: 'jpeg', quality: 60 })
 }
-console.log(rows.length, 'stills', Math.ceil(rows.length / per), 'sheets', errs.slice(0, 3))
+console.log(rows.length, 'stills, contact sheet', `${sheet}-0.jpg`, errs.slice(0, 3))
 await b.close()
+await server.close()

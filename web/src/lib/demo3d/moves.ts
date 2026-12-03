@@ -611,6 +611,14 @@ export const MOVES: Record<string, Move> = {
       [0.6, both({ hip: 5, knee: 5, sh: 8, shAbd: 6, elb: 140 })],
     ],
   },
+  'hammer-curl': { // as the dumbbell curl with the palms facing each other: the dumbbells stand upright as the forearms come level
+    dur: 2.6, anchor: 'feet', cam: { yaw: 55 }, props: [{ kind: 'dumbbells', grip: 'neutral' }], still: 0.24,
+    keys: [
+      [0, both({ hip: 5, knee: 5, sh: 4, shAbd: 6, elb: 5 })],
+      [0.45, both({ hip: 5, knee: 5, sh: 8, shAbd: 6, elb: 140 })],
+      [0.6, both({ hip: 5, knee: 5, sh: 8, shAbd: 6, elb: 140 })],
+    ],
+  },
   'barbell-curl': { // standing, bar from the thighs to the chest, elbows still
     dur: 2.6, anchor: 'feet', cam: { yaw: 70 }, props: [{ kind: 'barbell' }],
     keys: [

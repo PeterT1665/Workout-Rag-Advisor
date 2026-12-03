@@ -58,7 +58,7 @@ export const DEMOS: Record<string, Demo> = {
   'bench-press': M('bench-press'), 'bent-over-row': M('row'), 'db-overhead-press': M('ohp'), 'home-chair-dip': M('dip'), 'home-pike-push-up': M('pike-push-up'),
   'home-push-up': M('push-up', 0.7), 'home-table-row': M('table-row'), 'pull-up': M('pull-up'), 'push-up': M('push-up'),
   // arms (1/12)
-  'db-curl': M('db-curl'), 'hammer-curl': M('db-curl'), 'barbell-curl': M('barbell-curl'), 'triceps-pushdown': M('triceps-pushdown'), 'overhead-triceps-extension': M('oh-triceps-extension'),
+  'db-curl': M('db-curl'), 'hammer-curl': M('hammer-curl'), 'barbell-curl': M('barbell-curl'), 'triceps-pushdown': M('triceps-pushdown'), 'overhead-triceps-extension': M('oh-triceps-extension'),
   // explosive lower body (21/11)
   'split-stance-quarter-squat': M('split-squat-quarter'), 'split-stance-jump': M('split-step-jump'), 'single-leg-rdl-clean': M('sl-rdl-clean'),
   'single-leg-rdl-box-jump': M('sl-rdl-box-jump'), 'landmine-diagonal-lunge': M('landmine-lunge'), 'skater-snap-box-jump': M('skater-snap-box'), 'depth-jump-hurdle': M('depth-hurdle'),

@@ -126,6 +126,12 @@ function anchorPoint(r: Rig, m: Move): THREE.Vector3 | null {
 }
 
 // ---------- kit ----------
+// neutral grip: the handle runs front to back instead of side to side (turned inside the group, which follows the forearm)
+function turnGrip(obj: THREE.Object3D) {
+  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
+  for (const c of obj.children) { c.position.applyQuaternion(turn); c.quaternion.premultiply(turn) }
+}
+
 function kitMesh(kind: Prop['kind'], p: Palette, size?: Vec): THREE.Object3D {
   const metal = new THREE.MeshStandardMaterial({ color: p.kit, roughness: 0.35, metalness: 0.6 })
   const dark = new THREE.MeshStandardMaterial({ color: p.line, roughness: 0.8 })
@@ -260,7 +266,7 @@ export function createDemo(canvas: HTMLCanvasElement, move: Move, pal: Palette, 
   for (const pr of move.props ?? []) {
     const obj = kitMesh(pr.kind, pal, pr.size)
     if (['barbell', 'barbell-back', 'barbell-front', 'barbell-hips', 'dumbbell-hips', 'dumbbells', 'dumbbell-R', 'kettlebell', 'trapbar', 'medball', 'landmine', 'cable', 'handle', 'rack'].includes(pr.kind)) {
-      if (pr.kind === 'dumbbells') { const other = kitMesh('dumbbells', pal); scene.add(other); held.push({ obj: other, kind: 'dumbbell-R' }); held.push({ obj, kind: 'dumbbell-L' as Prop['kind'] }) }
+      if (pr.kind === 'dumbbells') { const other = kitMesh('dumbbells', pal); if (pr.grip === 'neutral') { turnGrip(obj); turnGrip(other) } scene.add(other); held.push({ obj: other, kind: 'dumbbell-R' }); held.push({ obj, kind: 'dumbbell-L' as Prop['kind'] }) }
       else held.push({ obj, kind: pr.kind, at: pr.at, hand: pr.hand })
     } else {
       if (pr.at) obj.position.set(...pr.at)

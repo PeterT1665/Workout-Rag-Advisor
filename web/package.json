@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "check": "tsc -b && oxlint && vitest run && I18N_STRICT=1 vitest run src/i18n",
     "i18n:strict": "I18N_STRICT=1 vitest run src/i18n",
     "demo:strip": "node scripts/demo-strip.mjs",
     "demo:stills": "node scripts/demo-stills.mjs",

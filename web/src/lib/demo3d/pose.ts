@@ -19,7 +19,7 @@ export type Key = [t: number, pose: Pose]
 export type PropKind =
   | 'barbell' | 'barbell-back' | 'barbell-front' | 'barbell-hips' | 'dumbbell-hips' | 'dumbbells' | 'dumbbell-R' | 'kettlebell' | 'trapbar' | 'medball' | 'landmine'
   | 'bench' | 'box' | 'bar' | 'wall' | 'cones' | 'cone' | 'hurdles' | 'hurdle' | 'incline' | 'cable' | 'handle' | 'post' | 'sofa' | 'table' | 'bike' | 'sled' | 'goal' | 'roller' | 'band' | 'step' | 'towel' | 'swissball' | 'rack'
-export type Prop = { kind: PropKind; at?: Vec; size?: Vec; yaw?: number; hand?: 'L' | 'R' } // hand: held in one hand (landmine); at: a landmine's pivot on the floor
+export type Prop = { kind: PropKind; at?: Vec; size?: Vec; yaw?: number; hand?: 'L' | 'R'; grip?: 'neutral' } // grip: dumbbells turned so the palms face each other (hammer curl); hand: held in one hand (landmine); at: a landmine's pivot on the floor
 
 export type Move = {
   dur: number // seconds per loop
