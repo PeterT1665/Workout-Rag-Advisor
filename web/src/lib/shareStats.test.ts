@@ -11,10 +11,12 @@ test('gym card: time and calories only, the streak flame is the picture (no best
   expect(s.stats.map((x) => x.value)).toEqual(['52 min', expect.stringMatching(/^~\d+–\d+$/)]) // calories: a range
   expect(s.graphic).toEqual({ type: 'flame' })
 })
-test('football card: shots on target and corner shots from the Full time tally, with the shot map', () => {
-  const fb: HistoryEntry = { id: 'f', title: 'Finishing', type: 'football', date: '2026-11-21', minutes: 45, drills: 6, tally: { shots: 24, onTarget: 17, corners: 6 } }
+test('football card: time, corner shots and clean dribbles; on target is drawn in the shot map', () => {
+  const fb: HistoryEntry = { id: 'f', title: 'Finishing', type: 'football', date: '2026-11-21', minutes: 45, drills: 6, tally: { shots: 24, onTarget: 17, corners: 6, dribbles: 12 } }
   const s = sessionShare(fb, [fb], 72)
-  expect(s.stats.map((x) => x.value)).toEqual(['45 min', '17/24', '6'])
+  expect(s.stats.map((x) => [x.label, x.value])).toEqual([['Time', '45 min'], ['Corner shots', '6'], ['Clean dribbles', '12']])
+  // no dribbles counted: on target takes the third spot
+  expect(sessionShare({ ...fb, tally: { shots: 24, onTarget: 17, corners: 0 } }, [fb], 72).stats.map((x) => x.value)).toEqual(['45 min', '0', '17/24'])
   expect(s.graphic).toEqual({ type: 'shots', shots: 24, onTarget: 17, corners: 6 })
 })
 test('football card: dribbles, wall passes and juggles from the tally (two at most), no shot map', () => {

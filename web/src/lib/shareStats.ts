@@ -30,9 +30,10 @@ export function sessionShare(h: HistoryEntry, _all: HistoryEntry[], kg: number):
     const k = h.tally
     stats.push({ label: t('Time'), value: fmtMin(h.minutes) })
     const extra: ShareStat[] = []
-    if (k?.shots) extra.push({ label: t('On target'), value: `${k.onTarget ?? 0}/${k.shots}` })
-    if (k?.corners) extra.push({ label: t('In a corner'), value: String(k.corners) })
+    // the picture's words: time, corner shots, clean dribbles (Peter 03/12); the goal drawing shows on target vs missed
+    if (k?.shots) extra.push({ label: t('Corner shots'), value: String(k.corners ?? 0) })
     if (k?.dribbles) extra.push({ label: t('Clean dribbles'), value: String(k.dribbles) })
+    if (k?.shots) extra.push({ label: t('On target'), value: `${k.onTarget ?? 0}/${k.shots}` })
     if (k?.passes) extra.push({ label: t('Wall passes'), value: String(k.passes) })
     if (k?.juggles) extra.push({ label: t('Juggles'), value: String(k.juggles) })
     stats.push(...(extra.length ? extra.slice(0, 2) : [cal]))
