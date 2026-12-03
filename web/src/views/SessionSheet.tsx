@@ -8,6 +8,9 @@ import { editHistory, loadHistory, type HistoryEntry } from '../lib/storage'
 import { templateFor, toSession } from '../lib/library'
 import { bodyWeight } from '../lib/body'
 import { NO_COUNTS, TallyBox, countsOf, kindsOf, tallyOf, type Kinds } from './FullTime'
+import { syncEnabled } from '../lib/sync'
+import { cachedTeams, postSession } from '../lib/teams'
+import { useDayPhotos } from '../lib/dayPhotos'
 import { t } from '../i18n'
 
 // One logged session: minutes, effort, load, and every set. Sets and effort can be added or fixed later.
@@ -66,6 +69,7 @@ export function SessionSheet({ entry, date, onClose, onSaved, onDelete }: { entr
               {entry.lifts?.length ? t('Edit sets and effort') : canLog ? t('Add your sets') : kinds ? (hasCounts ? t('Edit counts and effort') : t('Add your counts')) : t('Add your effort')}
             </Button>
           )}
+          <PostToTeams entry={entry} />
           <Button block variant="ghost" className="mt-2" onClick={onClose}>{t('Close')}</Button>
           {onDelete && <button onClick={onDelete} className="mt-1 min-h-11 w-full text-sm font-semibold text-muted">{t('Delete from log')}</button>}
         </>
@@ -93,5 +97,32 @@ export function SessionSheet({ entry, date, onClose, onSaved, onDelete }: { entr
         </>
       )}
     </Sheet>
+  )
+}
+
+// Post a logged session to a team feed later (when it wasn't posted at Full time). One button per team.
+function PostToTeams({ entry }: { entry: HistoryEntry }) {
+  const teams = syncEnabled() ? cachedTeams() : []
+  const photos = useDayPhotos()
+  const [state, setState] = useState<Record<string, 'busy' | 'done' | 'failed'>>({})
+  if (!teams.length) return null
+  const post = async (id: string) => {
+    setState((s) => ({ ...s, [id]: 'busy' }))
+    const url = photos[`${entry.date}_${entry.id}`] ?? photos[entry.date]
+    const blob = url ? await fetch(url).then((r) => r.blob()).catch(() => null) : null
+    const ok = await postSession([id], entry, blob)
+    setState((s) => ({ ...s, [id]: ok ? 'done' : 'failed' }))
+  }
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {teams.map((x) => {
+        const st = state[x.id]
+        return (
+          <Button key={x.id} block variant="ghost" className="bg-surface-2" disabled={st === 'busy' || st === 'done'} onClick={() => void post(x.id)}>
+            {st === 'done' ? t('Posted to {team} ✓', { team: x.name }) : st === 'failed' ? t("Couldn't post. Try again") : t('Post to {team}', { team: x.name })}
+          </Button>
+        )
+      })}
+    </div>
   )
 }

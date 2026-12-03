@@ -38,7 +38,8 @@ export type Profile = {
   baseRatings?: Ratings // the first rating session: the starting point the progress arrows measure from
   prevRatings?: Ratings // old profiles only: the session before the last (read as the starting point; no longer written)
   heightCm?: number
-  body?: BodyEntry[] // body weight (and body fat, if known) over time, oldest first; private, never on Team
+  body?: BodyEntry[] // body weight (and body fat, if known) over time, oldest first; friends never see it; teammates see the latest (lib/teams) unless teamBody is false
+  teamBody?: boolean // false: teammates don't see your weight, body fat and height
   injuries?: Injury[] // told to the coach; private, never on Team (lib/injuries)
   // from onboarding; private, never on Team. They shape which sessions and exercises come first (lib/fit)
   level?: Level

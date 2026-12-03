@@ -18,6 +18,7 @@ import { Invite } from './views/Invite'
 import { CoachView } from './views/CoachView'
 import { TeamView } from './views/TeamView'
 import { publishRecent, publishShowcase, publishStats } from './lib/team'
+import { inTeam, publishTeamCard, teamCardOf } from './lib/teams'
 import { recentOf } from './lib/recent'
 import { cancelRest, refreshPush, scheduleRest } from './lib/push'
 import { syncEnabled } from './lib/sync'
@@ -249,6 +250,7 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
       // the stats the player picked to show friends (values come from what the app logged)
       if (me.showcase) void publishShowcase(resolveShowcase(me.showcase, loadHistory(), loadMatches(), me))
       void publishRecent(recentOf(loadHistory(), loadMatches())) // "See full profile": this week and latest matches
+      if (inTeam()) void publishTeamCard(teamCardOf(me, loadHistory())) // teammates only: the 6 tests, the log, body
     }
     publish()
     const every = setInterval(() => { if (document.visibilityState === 'visible') publish() }, 180000)
