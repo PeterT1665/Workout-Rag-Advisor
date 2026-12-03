@@ -81,7 +81,7 @@ export function CalendarView({ history, matches, streak, onBack }: { history: Hi
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [mode, setMode] = useState<'plan' | 'games'>('plan')
   const [picked, setPicked] = useState<string | null>(null)
-  const [sharing, setSharing] = useState<{ item: ShareItem; photo?: string } | null>(null)
+  const [sharing, setSharing] = useState<{ item: ShareItem; photoKey: string } | null>(null)
   const games = resultStreaks(matches)
   const gameTone = games.wins > 1 ? 'wins' as const : 'unbeaten' as const // a win streak burns purple, unbeaten blue
   const byDay = useMemo(() => { const m = new Map<string, HistoryEntry[]>(); for (const h of history) if (counts(h)) m.set(h.date, [...(m.get(h.date) ?? []), h]); return m }, [history])
@@ -177,14 +177,14 @@ export function CalendarView({ history, matches, streak, onBack }: { history: Hi
               </div>
               {mode === 'plan'
                 ? <p className="m-0 mt-4 text-center text-xs text-white/50">{t('Gold frame: trained. Dot: rest day kept. Flame: game day.')}</p>
-                : <GameList matches={matches} onShare={(m) => setSharing({ item: matchShare(m), photo: photos[`${m.date}_match`] ?? photos[m.date] })} />}
+                : <GameList matches={matches} onShare={(m) => setSharing({ item: matchShare(m), photoKey: `${m.date}_match` })} />}
             </div>
           </>
         ) : (
-          <DayDetail day={picked} cards={cardsFor(picked)} photos={photos} kept={st[picked] === 'kept'} onBack={() => setPicked(null)} onShare={(item, photo) => setSharing({ item, photo })} />
+          <DayDetail day={picked} cards={cardsFor(picked)} photos={photos} kept={st[picked] === 'kept'} onBack={() => setPicked(null)} onShare={(item, photoKey) => setSharing({ item, photoKey })} />
         )}
       </div>
-      {sharing && <ShareSheet item={sharing.item} photo={sharing.photo} streak={streak.days} games={games} accent={accent} onClose={() => setSharing(null)} />}
+      {sharing && <ShareSheet item={sharing.item} photoKey={sharing.photoKey} streak={streak.days} games={games} accent={accent} onClose={() => setSharing(null)} />}
     </div>
   )
 }
@@ -198,35 +198,35 @@ function CardLog({ c, onShare, onPhoto }: { c: DayCard; onShare: () => void; onP
   const lifts = (h?.lifts ?? []).filter((l) => l.sets.some((x) => x.reps))
   const counts = tl ? ([[t('On target'), tl.shots ? `${tl.onTarget ?? 0}/${tl.shots}` : ''], [t('In a corner'), tl.corners], [t('Clean dribbles'), tl.dribbles], [t('Wall passes'), tl.passes], [t('Juggles'), tl.juggles]] as [string, string | number | undefined][]).filter(([, v]) => v) : []
   const rows: [string, string][] = h
-    ? [...lifts.slice(0, 5).map((l) => [t(l.name), `${l.sets.length}× · ${top(l)}`] as [string, string]), ...counts.map(([k, v]) => [k, String(v)] as [string, string])]
+    ? [...lifts.slice(0, 4).map((l) => [t(l.name), top(l)] as [string, string]), ...counts.map(([k, v]) => [k, String(v)] as [string, string])]
     : c.item.stats.map((x) => [x.label, x.value])
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
   return (
-    <div className="flex h-full flex-col">
-      <p className="m-0 line-clamp-2 font-display text-lg uppercase leading-tight">{c.item.title}</p>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <p className="m-0 line-clamp-2 font-display text-[15px] uppercase leading-tight">{c.item.title}</p>
       {h && (
-        <dl className="m-0 mt-3 grid grid-cols-3 divide-x divide-white/10 rounded-[14px] bg-white/[.06] py-2 text-center">
+        <dl className="m-0 mt-2.5 grid grid-cols-3 divide-x divide-white/10 rounded-[12px] bg-white/[.06] py-1.5 text-center">
           {[[t('Minutes'), String(h.minutes)], [t('Effort'), h.effort ? h.effort.toFixed(1) : h.rpe ? String(h.rpe) : '–'], [t('Load'), h.load ? String(h.load) : '–']].map(([k, v]) => (
-            <div key={k}><dd className="m-0 font-display text-lg tabular-nums leading-tight">{v}</dd><dt className="text-[11px] text-white/55">{k}</dt></div>
+            <div key={k}><dd className="m-0 font-display text-base tabular-nums leading-tight">{v}</dd><dt className="text-[10px] text-white/55">{k}</dt></div>
           ))}
         </dl>
       )}
       <dl className="m-0 mt-2 flex min-h-0 flex-1 flex-col overflow-hidden">
         {rows.map(([k, v]) => (
-          <div key={k} className="flex items-baseline justify-between gap-3 border-b border-white/10 py-1.5">
-            <dt className="min-w-0 truncate text-sm text-white/70">{k}</dt>
-            <dd className="m-0 shrink-0 font-display text-sm tabular-nums">{v}</dd>
+          <div key={k} className="flex items-baseline justify-between gap-2 border-b border-white/10 py-1.5">
+            <dt className="min-w-0 truncate text-xs text-white/65">{k}</dt>
+            <dd className="m-0 shrink-0 text-xs font-semibold tabular-nums">{v}</dd>
           </div>
         ))}
         {h && !rows.length && <p className="m-0 mt-2 text-xs text-white/50">{c.item.stats.map((x) => `${x.label} ${x.value}`).join(' · ')}</p>}
-        {lifts.length > 5 && <p className="m-0 mt-1 text-xs text-white/50">{t('+{n} more in the training log', { n: lifts.length - 5 })}</p>}
+        {lifts.length > 4 && <p className="m-0 mt-1 text-xs text-white/50">{t('+{n} more in the training log', { n: lifts.length - 4 })}</p>}
       </dl>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <label onClick={stop} className="flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-xs font-semibold active:scale-95">
+      <div className="mt-2 grid shrink-0 grid-cols-2 gap-1.5">
+        <button onClick={(e) => { stop(e); onShare() }} className="min-h-10 rounded-full bg-white font-display text-xs uppercase tracking-wide text-black active:scale-95">{t('Share')}</button>
+        <label onClick={stop} className="flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-white/15 px-1 text-center text-[11px] font-semibold leading-tight active:scale-95">
           {t('Change photo')}
           <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = '' }} />
         </label>
-        <button onClick={(e) => { stop(e); onShare() }} className="min-h-10 rounded-full bg-white font-display text-xs uppercase tracking-wide text-black active:scale-95">{t('Share')}</button>
       </div>
     </div>
   )
@@ -234,7 +234,7 @@ function CardLog({ c, onShare, onPhoto }: { c: DayCard; onShare: () => void; onP
 
 // A day: each session (or game, or rating session) is a card with its own photo, darkened; tap turns it over to the log,
 // tap again turns it back. Two sessions, two cards side by side (swipe).
-function DayDetail({ day, cards, photos, kept, onBack, onShare }: { day: string; cards: DayCard[]; photos: Record<string, string>; kept: boolean; onBack: () => void; onShare: (i: ShareItem, photo?: string) => void }) {
+function DayDetail({ day, cards, photos, kept, onBack, onShare }: { day: string; cards: DayCard[]; photos: Record<string, string>; kept: boolean; onBack: () => void; onShare: (i: ShareItem, photoKey: string) => void }) {
   const many = cards.length > 1
   const photoOf = (c: DayCard) => photos[c.key] ?? photos[day]
   return (
@@ -246,12 +246,12 @@ function DayDetail({ day, cards, photos, kept, onBack, onShare }: { day: string;
       </div>
       {!cards.length && <p className="m-0 mt-3 rounded-[18px] bg-white/[.06] p-4 text-sm text-white/70">{kept ? t('Rest day: the plan said rest, so it counts.') : t('Nothing logged this day.')}</p>}
       {!!cards.length && (
-        <ul className={`m-0 mt-3 list-none p-0 ${many ? '-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]' : ''}`}>
+        <ul className={`m-0 mt-3 list-none p-0 ${many ? '-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[14%] pb-1 [scrollbar-width:none]' : 'mx-auto w-[72%]'}`}>
           {cards.map((c) => (
-            <li key={c.key} className={many ? 'w-[84%] shrink-0 snap-center' : ''}>
-              <FlipPhotoCard label={c.item.title} aspect="aspect-[3/4]"
-                front={<PhotoFace kind={c.item.kind} photo={photoOf(c)} fit="contain" aspect="aspect-[3/4]" title={c.item.title} sub={c.item.stats.slice(0, 2).map((x) => `${x.label} ${x.value}`).join(' · ')} />}
-                back={<CardLog c={c} onShare={() => onShare(c.item, photoOf(c))} onPhoto={(f) => void setDayPhoto(c.key, f)} />} />
+            <li key={c.key} className={many ? 'w-[72%] shrink-0 snap-center' : ''}>
+              <FlipPhotoCard label={c.item.title} aspect="aspect-[3/5]"
+                front={<PhotoFace kind={c.item.kind} photo={photoOf(c)} aspect="aspect-[3/5]" title={c.item.title} sub={c.item.stats.slice(0, 2).map((x) => `${x.label} ${x.value}`).join(' · ')} />}
+                back={<CardLog c={c} onShare={() => onShare(c.item, c.key)} onPhoto={(f) => void setDayPhoto(c.key, f)} />} />
             </li>
           ))}
         </ul>
@@ -262,8 +262,12 @@ function DayDetail({ day, cards, photos, kept, onBack, onShare }: { day: string;
 }
 
 // The picture to post, Strava-style. Sticker: transparent, to drop on your own story photo (previewed on the day's photo).
-export function ShareSheet({ item, photo, streak, games, accent, onClose }: { item: ShareItem; photo?: string; streak: number; games?: { wins: number; unbeaten: number }; accent: string; onClose: () => void }) {
+export function ShareSheet({ item, photo: given, photoKey, streak, games, accent, onClose }: { item: ShareItem; photo?: string; photoKey?: string; streak: number; games?: { wins: number; unbeaten: number }; accent: string; onClose: () => void }) {
   useSheet(onClose)
+  // the card's own photo (photoKey, e.g. <date>_<session>), else the day's; live, so a photo added here shows straight away
+  const live = useDayPhotos()
+  const key = photoKey ?? item.date
+  const photo = live[key] ?? live[item.date] ?? given
   const canvas = useRef<HTMLCanvasElement>(null)
   const [look, setLook] = useState<Look>('sticker')
   const [img, setImg] = useState<HTMLImageElement | null>(null)
@@ -301,7 +305,7 @@ export function ShareSheet({ item, photo, streak, games, accent, onClose }: { it
         {look === 'photo' && !photo && (
           <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-white/15 text-xs font-semibold">
             {t('Add a photo of this day')}
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) { void setDayPhoto(item.date, f); setCropping(f) } }} />
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) { void setDayPhoto(key, f); setCropping(f) } e.target.value = '' }} />
           </label>
         )}
         {look === 'photo' && photo && (

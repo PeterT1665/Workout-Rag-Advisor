@@ -54,7 +54,7 @@ export function FlipPhotoCard({ front, back, label, aspect = 'aspect-square' }: 
         aria-label={over ? t('Turn back to the photo') : t('{title}: tap for the log', { title: label })}
         className="cursor-pointer touch-manipulation select-none [-webkit-tap-highlight-color:transparent]">
         {over
-          ? <div className={`relative ${aspect} w-full overflow-hidden rounded-[22px] bg-[#2a2625] p-4 text-left text-white`}>{back}</div>
+          ? <div className={`relative ${aspect} w-full overflow-hidden rounded-[22px] bg-[#2a2625] text-left text-white`}><div className="absolute inset-0 flex flex-col p-3.5">{back}</div></div>
           : front}
       </div>
     </div>
