@@ -1,6 +1,7 @@
 // Phone <-> laptop sync through Supabase. Local-first: localStorage is what the UI reads;
 // changes are pushed in the background and pulled when the app opens or comes back to the foreground.
 // Rules (newer wins, history merged) live in the database function put_state; see supabase/migrations.
+import { teamPhotoPaths } from './teams'
 import { pendingInvite } from './invite'
 import { setSaveHook } from './storage'
 import { supabase } from './supabase'
@@ -170,7 +171,7 @@ export async function deleteAccount(): Promise<boolean> {
     const me = await currentUser()
     if (!me) return false
     const sb = await supabase()
-    await sb.storage.from('photos').remove([...PHOTO_SLOTS.map((s) => `${me.id}/${s.id}.jpg`), ...(await dayPhotoPaths(me.id))])
+    await sb.storage.from('photos').remove([...PHOTO_SLOTS.map((s) => `${me.id}/${s.id}.jpg`), ...(await dayPhotoPaths(me.id)), ...(await teamPhotoPaths(me.id))])
     const { error } = await sb.rpc('delete_account')
     if (error) return false
     await signOut()

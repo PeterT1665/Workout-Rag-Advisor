@@ -68,11 +68,17 @@ export async function publishStats(p: Profile, stats: { card: CardStats | null; 
   } catch { /* offline: next time */ }
 }
 
-// You and your accepted friends (row-level security returns exactly those), best streak first.
+// You and your accepted friends, best streak first. Row-level security also returns teammates (0017), so the
+// friendships decide who is on the board.
 export async function leaderboard(): Promise<TeamProfile[]> {
   const sb = await supabase()
-  const { data } = await sb.from('profiles').select('*')
-  return ((data as TeamProfile[] | null) ?? []).sort((a, b) => b.streak - a.streak || (b.rating ?? 0) - (a.rating ?? 0) || a.username.localeCompare(b.username))
+  const id = await me()
+  const [{ data }, { data: fs }] = await Promise.all([
+    sb.from('profiles').select('*'),
+    sb.from('friendships').select('requester, addressee').eq('status', 'accepted'),
+  ])
+  const friends = new Set([id, ...((fs as { requester: string; addressee: string }[] | null) ?? []).map((f) => (f.requester === id ? f.addressee : f.requester))])
+  return ((data as TeamProfile[] | null) ?? []).filter((p) => friends.has(p.user_id)).sort((a, b) => b.streak - a.streak || (b.rating ?? 0) - (a.rating ?? 0) || a.username.localeCompare(b.username))
 }
 
 // The stats you picked to show friends. False when it didn't save (offline, or before migration 0015): the card works without it.

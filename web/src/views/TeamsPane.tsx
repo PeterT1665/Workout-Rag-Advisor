@@ -1,0 +1,289 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Button, SectionHead, Toggle } from '../components/ui'
+import { PhotoFace } from '../components/SessionCard'
+import { getProfile, setProfile, useProfile } from '../lib/profile'
+import { avatarUrls, type TeamProfile } from '../lib/team'
+import {
+  CODE, cleanCode, createTeam, deletePost, feed, joinTeam, leaveTeam, members, myTeams, postPhotoUrls, cachedTeams, keepTeams, publishTeamCard, setRole, teamCardOf,
+  type Member, type Post, type PostStat, type Team,
+} from '../lib/teams'
+import { Avatar, FriendSheet } from './TeamView'
+import { loadHistory } from '../lib/storage'
+import { locale, t } from '../i18n'
+
+// Teams (Batch C): your teams, create one (name; you're the coach or a player) or join with a code. A team opens to its
+// feed (sessions people posted at Full time) and its members (coaches first; the creator can make someone a coach).
+
+export function TeamsPane({ myId }: { myId: string }) {
+  const [list, setList] = useState<Team[]>(cachedTeams)
+  const [loaded, setLoaded] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const [open, setOpen] = useState<Team | null>(null)
+  const [adding, setAdding] = useState<'create' | 'join' | null>(null)
+
+  const refresh = useCallback(async (): Promise<Team[]> => {
+    let l: Team[] = []
+    try { l = await myTeams(); setList(l); keepTeams(l); setOffline(false) } catch { setOffline(true) }
+    setLoaded(true)
+    return l
+  }, [])
+  const added = async (id: string) => {
+    setAdding(null)
+    const l = await refresh()
+    void publishTeamCard(teamCardOf(getProfile(), loadHistory())) // new teammates see it now, not at the next publish
+    setOpen(l.find((x) => x.id === id) ?? null)
+  }
+  useEffect(() => { void refresh() }, [refresh]) // eslint-disable-line react-hooks/set-state-in-effect
+
+  if (open) return <TeamScreen team={open} myId={myId} onBack={() => { setOpen(null); void refresh() }} onLeft={() => { setOpen(null); void refresh() }} />
+
+  return (
+    <>
+      {offline && <p className="m-0 mt-4 text-sm text-muted">{t("You're offline. Teams needs a connection.")}</p>}
+      {list.length > 0 && (
+        <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0" aria-label={t('Your teams')}>
+          {list.map((x) => (
+            <li key={x.id}>
+              <button onClick={() => setOpen(x)} className="flex min-h-16 w-full items-center gap-3 rounded-[20px] bg-surface px-4 py-3 text-left active:scale-[0.99]">
+                <TeamBadge name={x.name} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-base uppercase">{x.name}</span>
+                  <span className="text-sm text-muted">{x.role === 'coach' ? t('Coach') : t('Player')}</span>
+                </span>
+                <span aria-hidden="true" className="text-muted">›</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {loaded && !list.length && !offline && (
+        <section className="mt-4 rounded-[24px] bg-surface p-4">
+          <h2 className="m-0 font-display text-base uppercase">{t('Train as a team')}</h2>
+          <p className="m-0 mt-1 text-sm text-muted">{t('Make a team for your club or your mates, or join one with its code. Teammates see each other’s sessions in the team feed.')}</p>
+        </section>
+      )}
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Button variant={adding === 'create' ? 'primary' : 'ghost'} className={adding === 'create' ? '' : 'bg-surface'} onClick={() => setAdding(adding === 'create' ? null : 'create')}>{t('Create a team')}</Button>
+        <Button variant={adding === 'join' ? 'primary' : 'ghost'} className={adding === 'join' ? '' : 'bg-surface'} onClick={() => setAdding(adding === 'join' ? null : 'join')}>{t('Join with a code')}</Button>
+      </div>
+      {adding === 'create' && <CreateForm onDone={added} />}
+      {adding === 'join' && <JoinForm onDone={added} />}
+    </>
+  )
+}
+
+function TeamBadge({ name }: { name: string }) {
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+  return <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-red font-display text-sm text-on-red">{initials}</span>
+}
+
+const field = 'min-h-12 w-full min-w-0 rounded-2xl bg-surface-2 px-3 text-[16px] text-ink placeholder:text-muted'
+
+function CreateForm({ onDone }: { onDone: (id: string) => void }) {
+  const [name, setName] = useState('')
+  const [coach, setCoach] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const ok = name.trim().length >= 2 && coach !== null
+  return (
+    <form className="rise mt-3 rounded-[24px] bg-surface p-4" onSubmit={async (e) => {
+      e.preventDefault()
+      if (!ok) return
+      setBusy(true)
+      const r = await createTeam(name, coach!)
+      setBusy(false)
+      if (r.ok) onDone(r.team.id)
+      else setMsg(r.why === 'too-many' ? t('You can create up to 10 teams.') : r.why === 'invalid' ? t('2–40 characters.') : t("Couldn't save. Check your connection."))
+    }}>
+      <label htmlFor="team-name" className="block text-sm text-muted">{t('Team name')}</label>
+      <input id="team-name" value={name} maxLength={40} onChange={(e) => { setName(e.target.value); setMsg(null) }} placeholder={t('e.g. Sunday FC')} className={`${field} mt-1`} />
+      <p className="m-0 mt-4 text-sm text-muted">{t('In this team you are')}</p>
+      <div className="mt-1 grid grid-cols-2 gap-2">
+        {([[true, t('The coach')], [false, t('A player')]] as const).map(([v, label]) => (
+          <button key={label} type="button" onClick={() => setCoach(v)} aria-pressed={coach === v}
+            className={`min-h-12 rounded-2xl text-sm font-semibold ${coach === v ? 'bg-red text-on-red' : 'bg-surface-2'}`}>{label}</button>
+        ))}
+      </div>
+      {msg && <p className="m-0 mt-2 text-sm text-red-ink">{msg}</p>}
+      <Button type="submit" block className="mt-4" disabled={!ok || busy}>{busy ? t('Saving…') : t('Create team')}</Button>
+    </form>
+  )
+}
+
+function JoinForm({ onDone }: { onDone: (id: string) => void }) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const c = cleanCode(code)
+  return (
+    <form className="rise mt-3 rounded-[24px] bg-surface p-4" onSubmit={async (e) => {
+      e.preventDefault()
+      if (!CODE.test(c)) return
+      setBusy(true)
+      const r = await joinTeam(c)
+      setBusy(false)
+      if (r.ok) onDone(r.team.id)
+      else setMsg(r.why === 'not-found' ? t('No team with that code.') : r.why === 'full' ? t('That team is full (60 players).') : t("Couldn't join. Check your connection."))
+    }}>
+      <label htmlFor="team-code" className="block text-sm text-muted">{t('Team code (6 letters and numbers)')}</label>
+      <input id="team-code" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase().slice(0, 7)); setMsg(null) }} placeholder="ABC234" /* i18n-ignore: a code, not words */
+        autoCapitalize="characters" autoCorrect="off" spellCheck={false} className={`${field} mt-1 text-center font-display tracking-[0.3em]`} />
+      {msg && <p className="m-0 mt-2 text-sm text-red-ink">{msg}</p>}
+      <Button type="submit" block className="mt-4" disabled={!CODE.test(c) || busy}>{busy ? t('Joining…') : t('Join team')}</Button>
+    </form>
+  )
+}
+
+// ---------- one team ----------
+function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; onBack: () => void; onLeft: () => void }) {
+  const [tab, setTab] = useState<'feed' | 'members'>('feed')
+  const [posts, setPosts] = useState<Post[] | null>(null)
+  const [people, setPeople] = useState<Member[] | null>(null)
+  const [urls, setUrls] = useState<Record<string, string>>({})
+  const [openP, setOpenP] = useState<TeamProfile | null>(null)
+  const [copied, setCopied] = useState(false)
+  const creator = team.created_by === myId
+  const meProfile = useProfile()
+
+  const refresh = useCallback(async () => {
+    try {
+      const [p, m] = await Promise.all([feed(team.id), members(team.id)])
+      const [a, ph] = await Promise.all([
+        avatarUrls([...p.map((x) => x.author?.avatar_path ?? null), ...m.map((x) => x.profile?.avatar_path ?? null)]),
+        postPhotoUrls(p.map((x) => x.photo_path)),
+      ])
+      setPosts(p); setPeople(m); setUrls({ ...a, ...ph })
+    } catch { setPosts((x) => x ?? []); setPeople((x) => x ?? []) }
+  }, [team.id])
+  useEffect(() => { void refresh() }, [refresh]) // eslint-disable-line react-hooks/set-state-in-effect
+
+  const share = async () => {
+    const text = t('Join {team} on Football Personal Coach: Friends → Teams → Join with a code → {code}', { team: team.name, code: team.code })
+    try {
+      if (navigator.share) { await navigator.share({ text }); return }
+      await navigator.clipboard.writeText(team.code); setCopied(true); setTimeout(() => setCopied(false), 1600)
+    } catch { /* cancelled */ }
+  }
+  const roleOf = (id: string) => people?.find((x) => x.user_id === id)?.role
+
+  return (
+    <>
+      <div className="mt-4 flex items-center gap-2">
+        <button onClick={onBack} aria-label={t('Back')} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-lg active:scale-95">‹</button>
+        <h2 className="m-0 min-w-0 flex-1 truncate font-display text-xl uppercase">{team.name}</h2>
+      </div>
+      <button onClick={share} className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-[20px] bg-surface px-4 text-left active:scale-[0.99]">
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs text-muted">{t('Team code')}</span>
+          <span className="block font-display text-xl tracking-[0.25em]">{team.code}</span>
+        </span>
+        <span className="text-sm font-semibold text-red-ink">{copied ? t('Copied') : t('Invite')}</span>
+      </button>
+
+      <div role="tablist" className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-surface p-1">
+        {(['feed', 'members'] as const).map((k) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`min-h-10 rounded-full font-display text-xs uppercase transition-colors duration-150 ${tab === k ? 'bg-red text-on-red' : 'text-muted'}`}>
+            {k === 'feed' ? t('Feed') : people ? t('Members · {n}', { n: people.length }) : t('Members')}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'feed' ? (
+        posts === null ? <FeedSkeleton /> : posts.length ? (
+          <ul className="m-0 mt-4 flex list-none flex-col gap-4 p-0">
+            {posts.map((p) => <li key={p.id}><PostCard p={p} mine={p.user_id === myId} coach={roleOf(p.user_id) === 'coach'} urls={urls}
+              onDelete={async () => { if (!confirm(t('Delete this post from the team feed?'))) return; if (await deletePost(p.id, p.photo_path)) setPosts((x) => x?.filter((y) => y.id !== p.id) ?? null) }} /></li>)}
+          </ul>
+        ) : <p className="m-0 mt-4 rounded-[20px] bg-surface p-4 text-sm text-muted">{t('Nothing posted yet. Finish a session and post it to the team at Full time.')}</p>
+      ) : (
+        <>
+          <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
+            {(people ?? []).map((m) => {
+              const pr = m.profile, name = pr ? pr.display_name || pr.username : t('Player')
+              const you = m.user_id === myId
+              return (
+                <li key={m.user_id} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2">
+                  <button disabled={!pr} onClick={() => pr && setOpenP(pr)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
+                    <Avatar url={pr?.avatar_path ? urls[pr.avatar_path] : undefined} name={name} />
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 break-words font-semibold">{you ? t('{name} (you)', { name }) : name} {pr && <span className="text-muted">#{pr.number}</span>}</span>
+                      {m.role === 'coach' && <span className="text-xs font-semibold text-red-ink">{t('Coach')}</span>}
+                    </span>
+                  </button>
+                  {creator && !you && (
+                    <button onClick={async () => { if (await setRole(team.id, m.user_id, m.role === 'coach' ? 'player' : 'coach')) void refresh() }}
+                      className="min-h-10 shrink-0 rounded-full bg-surface px-3 text-xs font-semibold">{m.role === 'coach' ? t('Make player') : t('Make coach')}</button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          <SectionHead title={t('What teammates see')} />
+          <div className="rounded-2xl bg-surface px-4 py-1">
+            <Toggle id="team-body" label={t('My weight, body fat and height')} checked={meProfile.teamBody !== false} onChange={(v) => setProfile({ ...getProfile(), teamBody: v })} />
+          </div>
+          <p className="m-0 mt-2 text-xs text-muted">{t('Teammates also see your card, your rating test results and your training log. Friends who aren’t in a team with you don’t.')}</p>
+          <button onClick={async () => { if (!confirm(t('Leave {team}?', { team: team.name }))) return; if (await leaveTeam(team.id)) onLeft() }}
+            className="mt-6 min-h-11 w-full rounded-full bg-surface text-sm font-semibold text-red-ink">{t('Leave team')}</button>
+        </>
+      )}
+      {openP && <FriendSheet p={openP} photo={openP.avatar_path ? urls[openP.avatar_path] : undefined} you={openP.user_id === myId} friend={false} onClose={() => setOpenP(null)} />}
+    </>
+  )
+}
+
+const STAT_LABEL = (k: PostStat['k']) => ({ effort: t('Effort'), load: t('Load'), target: t('On target'), corners: t('In a corner'), dribbles: t('Clean dribbles'), passes: t('Wall passes'), juggles: t('Juggles') })[k] ?? k
+const when = (iso: string) => {
+  const d = new Date(iso), days = Math.floor((Date.now() - d.getTime()) / 86400000)
+  return days < 1 ? d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+function PostCard({ p, mine, coach, urls, onDelete }: { p: Post; mine: boolean; coach: boolean; urls: Record<string, string>; onDelete: () => void }) {
+  const [all, setAll] = useState(false)
+  const name = p.author ? p.author.display_name || p.author.username : t('Player')
+  const stats = p.body?.stats ?? [], log = p.body?.log ?? []
+  const shown = all ? log : log.slice(0, 4)
+  return (
+    <article className="rounded-[24px] bg-surface p-3">
+      <header className="mb-3 flex items-center gap-3 px-1">
+        <Avatar url={p.author?.avatar_path ? urls[p.author.avatar_path] : undefined} name={name} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 font-semibold"><span className="truncate">{name}</span>{coach && <span className="shrink-0 rounded-full bg-red/15 px-2 py-0.5 text-[11px] font-semibold text-red-ink">{t('Coach')}</span>}</span>
+          <span className="text-xs text-muted">{when(p.created_at)}</span>
+        </span>
+        {mine && <button onClick={onDelete} className="min-h-10 shrink-0 px-2 text-xs font-semibold text-muted">{t('Delete')}</button>}
+      </header>
+      <PhotoFace kind={p.kind} photo={p.photo_path ? urls[p.photo_path] : undefined} title={p.title} sub={t('{n} min', { n: p.minutes })} fit="contain" aspect={p.photo_path ? 'aspect-[4/5]' : 'aspect-[16/7]'} />
+      {stats.length > 0 && (
+        <dl className={`m-0 mt-3 grid gap-2 text-center ${stats.length === 2 || stats.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {stats.map((s) => (
+            <div key={s.k} className="rounded-2xl bg-surface-2 px-2 py-2">
+              <dd className="m-0 font-display text-base tabular-nums leading-tight">{s.v}</dd>
+              <dt className="text-[11px] leading-tight text-muted">{STAT_LABEL(s.k)}</dt>
+            </div>
+          ))}
+        </dl>
+      )}
+      {log.length > 0 && (
+        <dl className="m-0 mt-2 px-1">
+          {shown.map((l, i) => (
+            <div key={i} className="flex items-baseline justify-between gap-3 border-b border-ink/10 py-2 last:border-0">
+              <dt className="min-w-0 text-sm">{t(l.n)}</dt>
+              <dd className="m-0 shrink-0 text-sm text-muted tabular-nums">{l.d}</dd>
+            </div>
+          ))}
+          {log.length > 4 && <button onClick={() => setAll(!all)} className="min-h-10 text-sm font-semibold text-red-ink">{all ? t('Show less') : t('All {n} exercises', { n: log.length })}</button>}
+        </dl>
+      )}
+    </article>
+  )
+}
+
+function FeedSkeleton() {
+  return (
+    <div aria-busy="true" aria-label={t('Loading the feed…')} className="mt-4 flex flex-col gap-4">
+      {[0, 1].map((i) => <span key={i} className="block aspect-[4/5] rounded-[24px] bg-surface animate-pulse motion-reduce:animate-none" />)}
+    </div>
+  )
+}

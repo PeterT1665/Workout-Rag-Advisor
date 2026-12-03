@@ -1,0 +1,41 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+
+// The Teams screen against a stand-in server (the real rules: supabase/tests/teams_test.sql).
+const ME = 'me-id'
+const TEAM = { id: 't1', name: 'Sunday FC', code: 'ABC234', created_by: ME, role: 'coach' as const }
+const prof = (id: string, name: string, n: number) => ({ user_id: id, username: name.toLowerCase(), display_name: name, number: n, positions: [], foot: 'right', accent: 'red', avatar_path: null, card: null, rating: null, streak: 0, best_streak: 0, trained_today: false, last_active: null })
+vi.mock('../lib/teams', async (orig) => ({
+  ...(await orig<object>()),
+  myTeams: async () => [TEAM],
+  feed: async () => [{ id: 'p1', team_id: 't1', user_id: 'sam', created_at: new Date().toISOString(), day: '2026-12-03', kind: 'gym', title: 'Upper', minutes: 52, photo_path: null,
+    body: { stats: [{ k: 'effort', v: '7.4' }, { k: 'load', v: '385' }], log: [{ n: 'Bench press', d: '60×8 · 65×6' }] }, author: { username: 'sam', display_name: 'Sam', number: 11, avatar_path: null } }],
+  members: async () => [{ user_id: ME, role: 'coach', profile: prof(ME, 'Peter', 7) }, { user_id: 'sam', role: 'player', profile: prof('sam', 'Sam', 11) }],
+  postPhotoUrls: async () => ({}),
+  setRole: vi.fn(async () => true),
+}))
+vi.mock('../lib/team', async (orig) => ({ ...(await orig<object>()), avatarUrls: async () => ({}) }))
+
+const { TeamsPane } = await import('./TeamsPane')
+afterEach(cleanup)
+
+test('a team opens to its feed: the post with its numbers and sets', async () => {
+  render(<TeamsPane myId={ME} />)
+  fireEvent.click(await screen.findByRole('button', { name: /Sunday FC/ }))
+  expect(await screen.findByText('Upper')).toBeTruthy()
+  expect(screen.getByText('7.4')).toBeTruthy()
+  expect(screen.getByText('60×8 · 65×6')).toBeTruthy()
+  expect(screen.getByText('ABC234')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull() // someone else's post
+})
+
+test('members: coaches first; the creator can make a player a coach', async () => {
+  const { setRole } = await import('../lib/teams')
+  render(<TeamsPane myId={ME} />)
+  fireEvent.click(await screen.findByRole('button', { name: /Sunday FC/ }))
+  fireEvent.click(await screen.findByRole('tab', { name: /Members/ }))
+  const names = screen.getAllByText(/Peter|Sam/).map((x) => x.textContent)
+  expect(names[0]).toMatch(/Peter/)
+  fireEvent.click(screen.getByRole('button', { name: 'Make coach' }))
+  expect(setRole).toHaveBeenCalledWith('t1', 'sam', 'coach')
+})

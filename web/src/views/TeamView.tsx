@@ -21,6 +21,10 @@ import {
   leaderboard, myTeamProfile, removeFriend, setAvatar, type FoundPlayer, type FriendRequest, type TeamProfile,
 } from '../lib/team'
 import type { Streak } from '../lib/streak'
+import { teamCard, type TeamCard } from '../lib/teams'
+import { TESTS, resultText } from '../lib/testday'
+import { KindIcon, type CardKind } from '../components/SessionCard'
+import { TeamsPane } from './TeamsPane'
 import { locale, t } from '../i18n'
 
 // Team: add friends by username + shirt number, accept requests, and a friends leaderboard (streak, then rating).
@@ -62,6 +66,7 @@ function TeamGuest({ streak, onSignUp, onSignIn }: { streak: Streak; onSignUp?: 
 type TeamCache = { mine: TeamProfile; board: TeamProfile[]; requests: FriendRequest[] }
 const CACHE = 'team:cache'
 let urlMemo: Record<string, string> = {}
+const PANE = 'team:pane'
 const readCache = (): TeamCache | null => { const c = load<TeamCache | null>(CACHE, null); return c && c.mine && Array.isArray(c.board) && Array.isArray(c.requests) ? c : null }
 
 function TeamSignedIn({ streak, onInvite }: { streak: Streak; onInvite?: () => void }) {
@@ -77,6 +82,7 @@ function TeamSignedIn({ streak, onInvite }: { streak: Streak; onInvite?: () => v
   const [socials, setSocials] = useState(false)
   const [showcase, setShowcase] = useState(false)
   const [offline, setOffline] = useState(false)
+  const [pane, setPane] = useState<'friends' | 'teams'>(() => load<'friends' | 'teams'>(PANE, 'friends'))
 
   const refresh = useCallback(async () => {
     try {
@@ -107,8 +113,20 @@ function TeamSignedIn({ streak, onInvite }: { streak: Streak; onInvite?: () => v
 
   const incoming = requests.filter((r) => r.incoming)
   const outgoing = requests.filter((r) => !r.incoming)
+  const switcher = (
+    <div role="tablist" aria-label={t('Friends or teams')} className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-surface p-1">
+      {(['friends', 'teams'] as const).map((k) => (
+        <button key={k} role="tab" aria-selected={pane === k} onClick={() => { setPane(k); save(PANE, k) }}
+          className={`min-h-10 rounded-full font-display text-xs uppercase transition-colors duration-150 ${pane === k ? 'bg-red text-on-red' : 'text-muted'}`}>
+          {k === 'friends' ? t('Friends') : t('Teams')}{k === 'friends' && incoming.length > 0 ? ` · ${incoming.length}` : ''}
+        </button>
+      ))}
+    </div>
+  )
+  if (pane === 'teams') return <Shell>{switcher}<TeamsPane myId={mine.user_id} /></Shell>
   return (
     <Shell>
+      {switcher}
       <div className="mt-4 flex items-center gap-3">
         <AvatarPicker url={mine.avatar_path ? urls[mine.avatar_path] : undefined} name={mine.display_name || mine.username} onChanged={refresh} />
         <div className="min-w-0 flex-1">
@@ -245,7 +263,7 @@ function TeamSkeleton() {
 }
 
 // The initial sits underneath; the photo fades in over it once loaded (no pop, no blank circle).
-function Avatar({ url, name, big = false }: { url?: string; name: string; big?: boolean }) {
+export function Avatar({ url, name, big = false }: { url?: string; name: string; big?: boolean }) {
   const size = big ? 'h-16 w-16 text-xl' : 'h-10 w-10 text-sm'
   const [loaded, setLoaded] = useState(false)
   return (
@@ -358,9 +376,9 @@ function AddFriend({ onChanged }: { onChanged: () => void }) {
   )
 }
 
-// A friend's player card, from what they published. Tap the card to turn it over: "See full profile" shows their week and
-// their latest matches (same team: card details, full log and body come with Teams).
-function FriendSheet({ p, photo, you, onClose, onRemove }: { p: TeamProfile; photo?: string; you: boolean; onClose: () => void; onRemove: () => void }) {
+// A friend's (or teammate's) player card, from what they published. Tap the card to turn it over: "See full profile" shows
+// their week and latest matches; a teammate's also shows the rating test results, the training log and body (lib/teams).
+export function FriendSheet({ p, photo, you, friend = true, onClose, onRemove }: { p: TeamProfile; photo?: string; you: boolean; friend?: boolean; onClose: () => void; onRemove?: () => void }) {
   const profile: Profile = {
     name: p.display_name || p.username, number: p.number, positions: p.positions as Position[],
     foot: p.foot as Foot, accent: p.accent as Accent, idol: '',
@@ -409,7 +427,7 @@ function FriendSheet({ p, photo, you, onClose, onRemove }: { p: TeamProfile; pho
         {!p.card && <p className="m-0 mt-3 text-center text-sm text-muted">{t('Not rated yet.')}</p>}
         {!you && <SocialButtons socials={p.socials} />}
         <div className="mt-5 flex gap-3">
-          {!you && <Button variant="ghost" className="flex-1 bg-surface-2" onClick={onRemove}>{t('Remove friend')}</Button>}
+          {!you && friend && onRemove && <Button variant="ghost" className="flex-1 bg-surface-2" onClick={onRemove}>{t('Remove friend')}</Button>}
           <Button className="flex-1" onClick={onClose}>{t('Close')}</Button>
         </div>
     </Sheet>
@@ -422,6 +440,9 @@ const shortDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number)
 function FriendProfile({ p, name, onBack }: { p: TeamProfile; name: string; onBack: () => void }) {
   const week = weekEntries(p.recent)
   const matches = p.recent?.matches ?? []
+  // teammates only (row-level security returns nothing otherwise); undefined while it loads
+  const [card, setCard] = useState<Partial<TeamCard> | null | undefined>(undefined)
+  useEffect(() => { let on = true; void teamCard(p.user_id).then((c) => { if (on) setCard(c) }); return () => { on = false } }, [p.user_id])
   return (
     <>
       <div className="flex items-center gap-2">
@@ -450,7 +471,53 @@ function FriendProfile({ p, name, onBack }: { p: TeamProfile; name: string; onBa
           })}
         </ul>
       ) : <p className="m-0 rounded-2xl bg-surface-2 p-4 text-sm text-muted">{t('No matches reviewed yet.')}</p>}
-      <p className="m-0 mt-4 text-center text-xs text-muted">{t('Teammates will see more: card details, the full log and body. Coming with Teams.')}</p>
+      {card ? <TeammateExtras card={card} /> : card === null && <p className="m-0 mt-4 text-center text-xs text-muted">{t('Teammates see more: rating test results, the full log and body.')}</p>}
+    </>
+  )
+}
+
+// What only teammates see: the rating tests' raw results, body, and the training log (newest first).
+function TeammateExtras({ card }: { card: Partial<TeamCard> }) {
+  const [all, setAll] = useState(false)
+  const tests = card.tests ?? [], log = card.log ?? [], body = card.body
+  const shown = all ? log : log.slice(0, 8)
+  return (
+    <>
+      {tests.length > 0 && <>
+        <SectionHead title={t('Rating tests')} />
+        <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
+          {tests.map((x) => (
+            <li key={x.s} className="rounded-2xl bg-surface-2 px-3 py-2.5">
+              <span className="block font-display text-base tabular-nums leading-tight">{resultText(x.s, x.v)}</span>
+              <span className="block text-[11px] leading-tight text-muted">{TESTS.find((y) => y.stat === x.s)?.name ?? x.s}</span>
+            </li>
+          ))}
+        </ul>
+      </>}
+      {body && <>
+        <SectionHead title={t('Body')} />
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {body.kg ? <Stat label={t('Weight')} value={`${body.kg} kg`} /> : null}
+          {body.fat ? <Stat label={t('Body fat')} value={`${body.fat}%`} /> : null}
+          {body.cm ? <Stat label={t('Height')} value={`${body.cm} cm`} /> : null}
+        </div>
+      </>}
+      <SectionHead title={t('Training log')} />
+      {log.length ? (
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {shown.map((s, i) => (
+            <li key={i} className="flex items-center gap-3 rounded-[14px] bg-surface-2 px-3 py-2">
+              <KindIcon kind={s.k as CardKind} className="h-5 w-5 shrink-0 text-muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{t(s.t)}</span>
+                <span className="text-xs text-muted">{shortDay(s.d)}{s.e ? ` · ${t('effort {n}', { n: s.e })}` : ''}</span>
+              </span>
+              <span className="shrink-0 text-sm tabular-nums text-muted">{t('{n} min', { n: s.m })}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="m-0 rounded-2xl bg-surface-2 p-4 text-sm text-muted">{t('No sessions logged yet.')}</p>}
+      {log.length > 8 && <button onClick={() => setAll(!all)} className="mt-1 min-h-10 w-full text-sm font-semibold text-red-ink">{all ? t('Show less') : t('Full log · {n} sessions', { n: log.length })}</button>}
     </>
   )
 }

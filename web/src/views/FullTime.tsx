@@ -20,6 +20,8 @@ import { AnimateDigits } from '../components/AnimateDigits'
 import { minFor } from '../lib/streak'
 import { mark, t } from '../i18n'
 import { tr } from '../i18n/rich'
+import { syncEnabled } from '../lib/sync'
+import { cachedTeams, myTeams, postSession, setInTeam, type Team } from '../lib/teams'
 
 const SORE = [mark('Hips'), mark('Knee'), mark('Hamstring'), mark('Quad'), mark('Ankle'), mark('Other')]
 
@@ -109,8 +111,25 @@ export function FullTime({ session, st, onExit }: { session: Session; st: Player
   const counting = kinds.shooting || kinds.dribbling || kinds.passing || kinds.juggling
   const [counts, setCounts] = useState<Counts>(NO_COUNTS)
   const day = new Date().toLocaleDateString('en-CA')
-  const photo = useDayPhotos()[day]
+  const allPhotos = useDayPhotos()
+  const photo = allPhotos[day]
   const [sharing, setSharing] = useState<ShareItem | null>(null)
+  // signed in and in a team: post the session to the team feed, on by default (one switch per team)
+  const [teams, setTeams] = useState<Team[]>(() => (syncEnabled() ? cachedTeams() : []))
+  const [postTo, setPostTo] = useState<string[]>(() => teams.map((x) => x.id))
+  const [posted, setPosted] = useState<'yes' | 'failed' | null>(null)
+  useEffect(() => {
+    if (!syncEnabled()) return
+    let on = true
+    myTeams().then((l) => {
+      if (!on) return
+      setInTeam(l.length > 0)
+      // a team joined on another phone starts switched on; one you left drops out
+      setPostTo((sel) => [...sel.filter((id) => l.some((x) => x.id === id)), ...l.filter((x) => !teams.some((o) => o.id === x.id)).map((x) => x.id)])
+      setTeams(l)
+    }).catch(() => { /* offline: the cached list */ })
+    return () => { on = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, against the cached list
   const openShare = () => {
     const all = loadHistory(), last = all[all.length - 1]
     if (last) setSharing(sessionShare(last, all, latestBody(getProfile())?.kg ?? 70))
@@ -125,6 +144,13 @@ export function FullTime({ session, st, onExit }: { session: Session; st: Player
     const week = weekLoads(all).reduce((a, b) => a + b, 0)
     const scored = scoreLifts(e?.lifts ?? [], rpe, bestsFrom(all.slice(0, -1), e?.bw), e?.bw)
     setSaved({ load: e?.load ?? minutes * rpe, week, effort: e?.effort ?? rpe, ...scored })
+    if (e && postTo.length) {
+      const url = allPhotos[`${e.date}_${e.id}`] ?? allPhotos[e.date]
+      void (async () => {
+        const blob = url ? await fetch(url).then((r) => r.blob()).catch(() => null) : null
+        setPosted((await postSession(postTo, e, blob)) ? 'yes' : 'failed')
+      })()
+    }
   }
 
   return (
@@ -190,10 +216,27 @@ export function FullTime({ session, st, onExit }: { session: Session; st: Player
               </span>
               <span className="text-sm">
                 <span className="block font-semibold">{photo ? t('Change photo') : t('Add a photo of today')}</span>
-                <span className="block text-white/55">{t('It goes on your streak calendar and your share picture. Only you can see it unless you share it.')}</span>
+                <span className="block text-white/55">{postTo.length ? t('It goes on your streak calendar, your share picture and the team posts switched on below.') : t('It goes on your streak calendar and your share picture. Only you can see it unless you share it.')}</span>
               </span>
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void setDayPhoto(day, f) }} />
             </label>
+
+            {teams.length > 0 && <>
+              <h3 className="m-0 mt-6 mb-2 font-semibold">{t('Post to your team')}</h3>
+              <div className="flex flex-col gap-2">
+                {teams.map((x) => {
+                  const on = postTo.includes(x.id)
+                  return (
+                    <button key={x.id} onClick={() => setPostTo((s) => (on ? s.filter((y) => y !== x.id) : [...s, x.id]))} aria-pressed={on}
+                      className="flex min-h-12 items-center gap-3 rounded-[18px] bg-white/[.06] px-4 text-left active:scale-[0.99]">
+                      <span className="min-w-0 flex-1 truncate font-semibold">{x.name}</span>
+                      <span aria-hidden="true" className={`grid h-6 w-6 place-items-center rounded-full text-sm ${on ? 'bg-[var(--red)] text-white' : 'border border-white/30'}`}>{on ? '✓' : ''}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="m-0 mt-2 text-sm text-white/55">{t('Your photo, minutes, key numbers and sets go on the team feed.')}</p>
+            </>}
 
             <div className="mt-auto flex flex-col gap-2 pt-8">
               <button onClick={save} disabled={!rpe || !legs}
@@ -214,6 +257,11 @@ export function FullTime({ session, st, onExit }: { session: Session; st: Player
                 <h2 className="m-0 mt-6 mb-2 font-display text-lg uppercase">{t('Your sets')}</h2>
                 <LiftSummary dark lifts={saved.lifts} />
               </>
+            )}
+            {posted && (
+              <p className="m-0 mt-4 text-sm text-white/70">
+                {posted === 'yes' ? t('Posted to {teams}.', { teams: teams.filter((x) => postTo.includes(x.id)).map((x) => x.name).join(', ') }) : t("Couldn't post to your team. You can post it later from the training log.")}
+              </p>
             )}
             {sore.length > 0 && (
               <p className="m-0 mt-4 rounded-[18px] bg-white/[.06] p-4 text-sm">
