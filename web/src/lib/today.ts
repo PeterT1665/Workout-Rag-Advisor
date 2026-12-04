@@ -2,7 +2,7 @@
 import { buildWeek, type PlanOpts, matchdayLabel, todayIndex, type Game, type GymFocus, type Slot, type WeekPlan } from './weekplan'
 import { load, loadHistory, save } from './storage'
 import type { Session } from './types'
-import { changedSession, type DayChange } from './weekChanges'
+import { changedSessions, type DayChange } from './weekChanges'
 import { dayKindOf } from './library'
 import { byGoals } from './fit'
 import { MAX_HEADING_SESSIONS_PER_WEEK, MAX_HIGH_VOLUME_SHOOTING_DAYS, hasHeading, hasMaxSpeed, isHighVolumeShooting } from './dayrules'
@@ -137,12 +137,21 @@ export function planToday(all: Session[], games: Game[], now = new Date(), gym?:
   }
 }
 
-// Apply a manual change for today on top of the planner's choice.
-export function withChange(t: Today, change: DayChange | null, library: Session[]): Today {
+// Apply a manual change for today on top of the planner's choice. With two sessions on the day, Kick off moves on to
+// the second once the first is in the log (doneKinds, as planToday).
+export function withChange(t: Today, change: DayChange | null, library: Session[], doneKinds: string[] = []): Today {
   if (!change) return t
   if ('rest' in change) return { ...t, slot: t.slot?.kind === 'game' ? t.slot : null, scheduled: false, changed: 'rest' }
-  const s = changedSession(change, library)
+  const list = changedSessions(change, library)
+  const kindDone = (s: Session) => doneKinds.includes(s.type === 'home' ? 'gym' : s.type)
+  const s = list.find((x) => !kindDone(x)) ?? list[list.length - 1]
   if (!s) return t
   const kind = dayKindOf(s)
   return { ...t, session: s, scheduled: true, changed: 'session', slot: t.slot?.kind === 'game' ? t.slot : { day: t.day, kind } }
+}
+
+// What a day holds now: the hand-picked sessions, or what the planner put there (games and cheering left out).
+export function daySessions(day: number, plan: WeekPlan, sessions: Session[], change: DayChange | null, library: Session[]): Session[] {
+  if (change) return changedSessions(change, library)
+  return plan.slots.filter((s) => s.day === day && s.kind !== 'game').map((s) => sessionForSlot(s, plan, sessions)).filter((s): s is Session => !!s)
 }

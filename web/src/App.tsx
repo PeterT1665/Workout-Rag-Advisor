@@ -43,11 +43,11 @@ import { activeInjuries, safestInstead } from './lib/injuries'
 import { beep, realAudio, unlockAudio } from './lib/audio'
 import { createPlayer, trainedMinutes, type Player, type Snapshot } from './lib/player'
 import { addHistory, loadHistory, loadSettings, save } from './lib/storage'
-import { headingAllowed, loadGames, planToday, saveGames, setPlanGoals, setPlanHeading, setPlanPositions, withChange } from './lib/today'
+import { headingAllowed, loadGames, planToday, saveGames, setPlanGoals, setPlanHeading, setPlanPositions, daySessions, withChange } from './lib/today'
 import { fitSession } from './lib/fit'
 import { planStreak, counts } from './lib/streak'
 import { planOptsOf } from './lib/weekplan'
-import { changeFor, changedSession, loadWeekChanges, saveWeekChange, type DayChange } from './lib/weekChanges'
+import { changeFor, changeOf, changedSession, loadWeekChanges, pickInto, saveWeekChange, type DayChange } from './lib/weekChanges'
 import type { Game } from './lib/weekplan'
 import type { Session, Settings } from './lib/types'
 import { langBack, locale, t } from './i18n'
@@ -66,7 +66,7 @@ type Overlay =
   | { name: 'settings' }
   | { name: 'media'; from: 'settings' | 'home' }
   | { name: 'builder'; from: Template | null }
-  | { name: 'newSession'; back: 'library' | 'exercises' }
+  | { name: 'newSession'; back: 'library' | 'exercises' | 'week' }
   | { name: 'profile' }
   | { name: 'testday' }
   | { name: 'coach'; from?: Tab; ask?: string }
@@ -119,10 +119,10 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
   // your way of doing it (what you changed last time), inside the match-day rules
   // and an injury that guts a leg day turns it into the gym session it leaves most of (lib/injuries)
   const today = useMemo(() => {
-    const td = withChange(planned, changeFor(planned.day, changes), library)
+    const td = withChange(planned, changeFor(planned.day, changes), library, doneToday ? doneToday.split(',') : [])
     const instead = td.scheduled && !td.changed ? safestInstead(td.session, library.filter((x) => !isMine(x.id)), activeInjuries(profile)) : null
     return { ...td, session: fitSession(withPrefs(instead ?? td.session, td.md).session, profile).session }
-  }, [planned, changes, library, prefsRev, profile])
+  }, [planned, changes, library, prefsRev, profile, doneToday])
   // week 1 = next week (planned on Sunday)
   const changeDay = (day: number, change: DayChange | null, week: 0 | 1 = 0) =>
     setChanges(saveWeekChange(day, change, week ? new Date(Date.now() + 7 * 864e5) : new Date()))
@@ -304,9 +304,9 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
       case 'library':
         return <Library sessions={library} onOpen={openFromLibrary} onNew={() => setOverlay({ name: 'newSession', back: 'library' })} onBack={close} />
       case 'newSession':
-        return <NewSession onBack={() => setOverlay(overlay.back === 'library' ? { name: 'library' } : { name: 'exercises' })} onOwn={() => build(null)} onTemplate={(tpl) => build(tpl)} onCoach={() => setOverlay({ name: 'coach', from: 'home', ask: 'Help me build a session.' })} />
+        return <NewSession onBack={() => (overlay.back === 'week' ? close() : setOverlay(overlay.back === 'library' ? { name: 'library' } : { name: 'exercises' }))} onOwn={() => build(null)} onTemplate={(tpl) => build(tpl)} onCoach={() => setOverlay({ name: 'coach', from: 'home', ask: 'Help me build a session.' })} />
       case 'detail':
-        return <Detail session={overlay.session} onSchedule={(day: number) => { changeDay(day, { sessionId: overlay.session.id }); setTab(day === today.day ? 'home' : 'week'); close() }} onBack={() => (overlay.fromLibrary ? setOverlay({ name: 'library' }) : close())} onStart={() => onStart(overlay.session)} onAlternative={(alt) => setOverlay({ ...overlay, session: alt })}
+        return <Detail session={overlay.session} onSchedule={(day: number) => { const s = overlay.session, list = pickInto(daySessions(day, today.plan, sessions, changeFor(day, changes), library), s, profile.doubleDays !== false); changeDay(day, changeOf([s, ...list.filter((x) => x.id !== s.id)])); /* the chosen one first: Kick off starts it */ setTab(day === today.day ? 'home' : 'week'); close() }} onBack={() => (overlay.fromLibrary ? setOverlay({ name: 'library' }) : close())} onStart={() => onStart(overlay.session)} onAlternative={(alt) => setOverlay({ ...overlay, session: alt })}
           onEdit={() => { const t = templateFor(overlay.session.id); if (t) build(t) }}
           onInvite={() => setOverlay({ name: 'invite', partner: true, back: overlay })} />
       case 'builder':
@@ -365,7 +365,7 @@ export default function App({ onSignUp, onSignIn }: { onSignUp?: () => void; onS
           }}
         />
       )}
-      {tab === 'week' && <WeekView today={today} games={games} sessions={sessions} library={library} changes={changes} onChange={changeDay} onGames={updateGames} onOpen={open} onCoach={() => setOverlay({ name: 'coach', from: 'week' })} />}
+      {tab === 'week' && <WeekView today={today} games={games} sessions={sessions} library={library} changes={changes} onChange={changeDay} onGames={updateGames} onOpen={open} onCoach={() => setOverlay({ name: 'coach', from: 'week' })} onBuild={() => setOverlay({ name: 'newSession', back: 'week' })} />}
       {tab === 'player' && <PlayerTab onTestDay={() => setOverlay({ name: 'testday' })} onMatch={(date) => setOverlay({ name: 'matchReport', date })} />}
       {tab === 'team' && <TeamView streak={streak} onSignUp={onSignUp} onSignIn={onSignIn} onInvite={() => setOverlay({ name: 'invite' })} />}
       </div>

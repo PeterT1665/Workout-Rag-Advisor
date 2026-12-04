@@ -2,12 +2,12 @@ import { Pill, SectionHead, Title } from '../components/ui'
 import { FitLabel } from '../components/TabBar'
 import { DAY_ABBR, DAYS, DAY_SHORT, FOCUS_SHORT, defaultFootball, defaultGymFor, kindLabel, matchdayLabel, todayIndex, type Game } from '../lib/weekplan'
 import { locale, t } from '../i18n'
-import { changeFor, changedSession, type DayChange, type WeekChanges } from '../lib/weekChanges'
+import { changeFor, changedSessions, type DayChange, type WeekChanges } from '../lib/weekChanges'
 import { DayPicker } from '../components/DayPicker'
 import { WeekGuide } from '../components/WeekGuide'
 import { useState } from 'react'
 import { setProfile, useProfile } from '../lib/profile'
-import { sessionForSlot, type Today } from '../lib/today'
+import { daySessions, sessionForSlot, type Today } from '../lib/today'
 import type { Session } from '../lib/types'
 
 const PencilIcon = () => (
@@ -18,9 +18,9 @@ const PencilIcon = () => (
 
 const NEXT: Record<string, Game['kind'] | null> = { none: 'casual', casual: 'competitive', competitive: null }
 
-export function WeekView({ today, games, sessions, library, changes, onChange, onGames, onOpen, onCoach, wide = false }: {
+export function WeekView({ today, games, sessions, library, changes, onChange, onGames, onOpen, onCoach, onBuild, wide = false }: {
   today: Today; games: Game[]; sessions: Session[]; library: Session[]; changes: WeekChanges
-  onChange: (day: number, change: DayChange | null, week?: 0 | 1) => void; onGames: (g: Game[]) => void; onOpen: (s: Session) => void; onCoach?: () => void; wide?: boolean
+  onChange: (day: number, change: DayChange | null, week?: 0 | 1) => void; onGames: (g: Game[]) => void; onOpen: (s: Session) => void; onCoach?: () => void; onBuild?: () => void; wide?: boolean
 }) {
   const [picking, setPicking] = useState<string | null>(null) // `${week}-${day}`
   // Sunday: next week's plan shows under this week's, ready to plan
@@ -50,9 +50,8 @@ export function WeekView({ today, games, sessions, library, changes, onChange, o
           {DAYS.map((name, day) => {
             const slots = today.plan.slots.filter((s) => s.day === day)
             const change = changeFor(day, changes, when)
-            const changed = changedSession(change, library)
+            const changed = changedSessions(change, library)
             const gameSlots = slots.filter((s) => s.kind === 'game')
-            const planned = slots.map((s) => (s.kind === 'game' ? s.note : sessionForSlot(s, today.plan, sessions)?.title ?? kindLabel(s.kind))).join(' + ') || t('Rest')
             // links: session titles open the session (outside Edit, where the whole row changes the day)
             const title = (session: Session, links: boolean) => links
               ? <button onClick={() => onOpen(session)} className="text-left font-semibold underline decoration-red decoration-2 underline-offset-4">{session.title}</button>
@@ -60,7 +59,7 @@ export function WeekView({ today, games, sessions, library, changes, onChange, o
             const row = (links: boolean) => change
               ? <>
                   {gameSlots.map((g, i) => <Pill key={i} tone="red">{g.note}</Pill>)}
-                  {changed ? title(changed, links) : <span className="text-muted">{t('Rest')}</span>}
+                  {changed.length ? changed.map((s) => <span key={s.id}>{title(s, links)}</span>) : <span className="text-muted">{t('Rest')}</span>}
                   <Pill>{t('Changed')}</Pill>
                 </>
               : <>
@@ -89,8 +88,9 @@ export function WeekView({ today, games, sessions, library, changes, onChange, o
                       <span className="flex flex-1 flex-wrap items-center gap-2">{row(true)}</span>
                     </div>}
                 {picking === `${week}-${day}` && (
-                  <DayPicker day={day} planned={planned} current={change} library={library} md={matchdayLabel(day, games)}
-                    onPick={(c) => { onChange(day, c, week); setPicking(null) }} onClose={() => setPicking(null)} />
+                  <DayPicker day={day} md={matchdayLabel(day, games)} current={daySessions(day, today.plan, sessions, change, library)} changed={!!change}
+                    allowTwo={me.doubleDays !== false} library={library} onBuild={onBuild}
+                    onPick={(c) => onChange(day, c, week)} onClose={() => setPicking(null)} />
                 )}
               </li>
             )
