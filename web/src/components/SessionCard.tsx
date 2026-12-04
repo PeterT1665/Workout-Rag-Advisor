@@ -15,11 +15,12 @@ export function KindIcon({ kind, className = 'h-6 w-6' }: { kind: CardKind; clas
 
 // A card for one session: the day's photo, darkened so the words read, or the kind's colour when there is no photo.
 // fit 'contain' shows the whole photo (a blurred copy fills the edges) instead of cropping it to the card.
-export function PhotoFace({ kind, photo, title, sub, dim = false, fit = 'cover', aspect = 'aspect-square', children }: { kind: CardKind; photo?: string; title: string; sub?: string; dim?: boolean; fit?: 'cover' | 'contain'; aspect?: string; children?: ReactNode }) {
+// ratio (width / height) sets the card's shape from the photo itself, so a cover crop has no bars and almost no crop.
+export function PhotoFace({ kind, photo, title, sub, dim = false, fit = 'cover', aspect = 'aspect-square', ratio, children }: { kind: CardKind; photo?: string; title: string; sub?: string; dim?: boolean; fit?: 'cover' | 'contain'; aspect?: string; ratio?: number; children?: ReactNode }) {
   const c = colorOf(kind)
   return (
-    <div className={`relative ${aspect} w-full overflow-hidden rounded-[22px] text-left text-white ${dim ? 'opacity-60' : ''}`}
-      style={{ background: photo ? '#111' : `linear-gradient(150deg, ${c}, ${c}55 70%, #161618)` }}>
+    <div className={`relative ${ratio ? '' : aspect} w-full overflow-hidden rounded-[22px] text-left text-white ${dim ? 'opacity-60' : ''}`}
+      style={{ background: photo ? '#111' : `linear-gradient(150deg, ${c}, ${c}55 70%, #161618)`, ...(ratio ? { aspectRatio: String(ratio) } : {}) }}>
       {photo && fit === 'contain' && <img src={photo} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />}
       {photo && <img src={photo} alt="" className={`absolute inset-0 h-full w-full ${fit === 'contain' ? 'object-contain' : 'object-cover object-[center_30%]'}`} />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/15" />

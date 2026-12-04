@@ -91,7 +91,7 @@ export function startSync() {
 // Everything the app stores for one person. Cleared on sign-out (shared devices) and before an account takes over.
 export function clearLocalData() {
   try {
-    const drop = Object.keys(localStorage).filter((k) => isKey(k) || k === 'sync:meta' || k.startsWith('demo:') || k.startsWith('kit:') || k.startsWith('team:')) // team: the last team seen, someone else's on this phone after a sign-out
+    const drop = Object.keys(localStorage).filter((k) => isKey(k) || k.startsWith('sync:') || k.startsWith('demo:') || k.startsWith('kit:') || k.startsWith('team:')) // team: the last team seen, someone else's on this phone after a sign-out
     drop.forEach((k) => localStorage.removeItem(k))
   } catch { /* ignore */ }
 }
@@ -186,3 +186,12 @@ export async function signOut() {
   await clearPhotos()
   await clearDayPhotos()
 }
+
+// Whose data is on this phone: set when an account is entered, cleared with the rest. A guest's own player has none.
+// Without it, a lapsed login left the old account's data on the phone as if it were a guest's, and signing up with
+// a new email uploaded it into the new account (field note 89).
+export const dataOwner = (): string | null => { try { return JSON.parse(localStorage.getItem('sync:owner') ?? 'null') } catch { return null } }
+export const setDataOwner = (id: string) => { try { localStorage.setItem('sync:owner', JSON.stringify(id)) } catch { /* ignore */ } }
+// Data an account must not take over: the sample player, or another account's leftovers.
+export const foreignData = (owner: string | null, me: string | null, sample: boolean, hasProfile: boolean) =>
+  !hasProfile || sample || (!!owner && owner !== me)

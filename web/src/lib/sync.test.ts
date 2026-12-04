@@ -113,3 +113,14 @@ describe('sync', () => {
     vi.unstubAllGlobals()
   })
 })
+
+import { foreignData } from './sync'
+describe('which data an account takes over', () => {
+  test("a guest's own player is kept; the sample, nothing, or another account's data is not", () => {
+    expect(foreignData(null, 'new', false, true)).toBe(false) // made as a guest on this phone
+    expect(foreignData('me', 'me', false, true)).toBe(false) // my own data, signing back in
+    expect(foreignData('old', 'new', false, true)).toBe(true) // a lapsed login's data, new email: the bug in note 89
+    expect(foreignData(null, 'new', true, true)).toBe(true)
+    expect(foreignData(null, 'new', false, false)).toBe(true)
+  })
+})

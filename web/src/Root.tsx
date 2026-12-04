@@ -4,7 +4,7 @@ import { Login, SetPassword } from './views/Login'
 import { Onboarding } from './views/Onboarding'
 import { NextSteps } from './views/NextSteps'
 import { canInstall } from './lib/install'
-import { clearLocalData, currentUser, pull, startSync } from './lib/sync'
+import { clearLocalData, currentUser, dataOwner, foreignData, pull, setDataOwner, signOut, startSync } from './lib/sync'
 import { clearPhotos, syncPhotos } from './lib/photos'
 import { clearDayPhotos, syncDayPhotos } from './lib/dayPhotos'
 import { accountsEnabled, arrivedToSetPassword } from './lib/supabase'
@@ -47,13 +47,15 @@ function Main() {
   const nameDone = () => { save('team:askedName', true); setNeedsName(false) }
 
   async function enterAccount(next: Mode = 'account') {
-    // A guest's sample player or leftovers must not end up in the account. A guest's own player is kept and uploaded.
+    // A guest's sample player, leftovers, or another account's data must not end up in this account.
+    // A guest's own player (made on this phone, never signed in) is kept and uploaded.
+    const me = await currentUser()
     const p = hasProfile() ? getProfile() : null
-    if (!p || p.sample) { clearLocalData(); await clearPhotos(); await clearDayPhotos() }
+    if (foreignData(dataOwner(), me?.id ?? null, !!p?.sample, !!p)) { clearLocalData(); await clearPhotos(); await clearDayPhotos(); reloadProfile() }
+    if (me) setDataOwner(me.id)
     startSync()
     await Promise.race([pull(), new Promise((r) => setTimeout(r, 2500))]) // don't block on a slow network
     reloadProfile()
-    const me = await currentUser()
     if (me) { void syncPhotos(me.id); void syncDayPhotos(me.id) } // photos can arrive after the app is showing
     setProfiled(hasProfile())
     setMode(next)
@@ -65,12 +67,14 @@ function Main() {
     if (!accountsEnabled) return
     void currentUser().then((me) => {
       if (me) void enterAccount(arrivedToSetPassword ? 'setpw' : 'account')
-      else setMode('guest')
+      else setMode(dataOwner() ? 'signin' : 'guest') // the login lapsed: sign in again, not a guest with the account's data
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (mode === 'checking') return <div className="fixed inset-0 bg-bg" aria-busy="true" />
-  if (mode === 'signin') return <Login start={authStart} onDone={() => void enterAccount()} onBack={() => setMode('guest')} />
+  // leaving the login as a guest: the lapsed account's data goes, as on sign-out
+  const toGuest = async () => { if (dataOwner()) { await signOut(); reloadProfile(); setProfiled(hasProfile()) } setMode('guest') }
+  if (mode === 'signin') return <Login start={authStart} onDone={() => void enterAccount()} onBack={() => void toGuest()} />
   if (mode === 'setpw') return <SetPassword onDone={() => setMode('account')} />
   const auth = (start: 'signin' | 'signup') => () => { setAuthStart(start); setMode('signin') }
   // a friend's QR, not signed in yet: who invited you, then sign up or sign in

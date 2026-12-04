@@ -135,11 +135,28 @@ function JoinForm({ onDone }: { onDone: (id: string) => void }) {
 }
 
 // ---------- one team ----------
+type Ratios = { [src: string]: number } // photo width / height
+type TeamViewData = { posts: Post[]; people: Member[]; urls: Record<string, string>; ratios: Ratios }
+const seen = new Map<string, TeamViewData>() // last view of each team opened this visit
+
+// Loads every picture before the screen shows (at most 4 s, then it shows anyway) and keeps each photo's shape.
+function loadAll(srcs: string[]): Promise<Record<string, number>> {
+  const ratios: Ratios = {}
+  const one = (src: string) => new Promise<void>((res) => {
+    const img = new Image()
+    img.onload = () => { if (img.naturalHeight) ratios[src] = img.naturalWidth / img.naturalHeight; res() }
+    img.onerror = () => res()
+    img.src = src
+  })
+  return Promise.race([Promise.all(srcs.map(one)), new Promise((r) => setTimeout(r, 4000))]).then(() => ratios)
+}
 function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; onBack: () => void; onLeft: () => void }) {
   const [tab, setTab] = useState<'feed' | 'members'>('feed')
-  const [posts, setPosts] = useState<Post[] | null>(null)
-  const [people, setPeople] = useState<Member[] | null>(null)
-  const [urls, setUrls] = useState<Record<string, string>>({})
+  // everything the screen shows arrives together (posts, members, photo links, photos loaded and measured), so nothing
+  // pops in late; a team opened before shows its last view straight away while it updates
+  const [view, setView] = useState<TeamViewData | null>(() => seen.get(team.id) ?? null)
+  const posts = view?.posts ?? null, people = view?.people ?? null, urls = view?.urls ?? {}
+  const setPosts = (f: (p: Post[]) => Post[]) => setView((v) => (v ? { ...v, posts: f(v.posts) } : v))
   const [openP, setOpenP] = useState<TeamProfile | null>(null)
   const [copied, setCopied] = useState(false)
   const creator = team.created_by === myId
@@ -152,17 +169,18 @@ function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; 
         avatarUrls([...p.map((x) => x.author?.avatar_path ?? null), ...m.map((x) => x.profile?.avatar_path ?? null)]),
         postPhotoUrls(p.map((x) => x.photo_path)),
       ])
-      setPosts(p); setPeople(m); setUrls({ ...a, ...ph })
-    } catch { setPosts((x) => x ?? []); setPeople((x) => x ?? []) }
+      const all = { ...a, ...ph }
+      const ratios = await loadAll(Object.values(all))
+      const v = { posts: p, people: m, urls: all, ratios }
+      seen.set(team.id, v); setView(v)
+    } catch { setView((x) => x ?? { posts: [], people: [], urls: {}, ratios: {} }) }
   }, [team.id])
   useEffect(() => { void refresh() }, [refresh]) // eslint-disable-line react-hooks/set-state-in-effect
 
+  // Invite: the code goes on the clipboard, a small note says so (no share sheet)
   const share = async () => {
-    const text = t('Join {team} on Football Personal Coach: Friends → Teams → Join with a code → {code}', { team: team.name, code: team.code })
-    try {
-      if (navigator.share) { await navigator.share({ text }); return }
-      await navigator.clipboard.writeText(team.code); setCopied(true); setTimeout(() => setCopied(false), 1600)
-    } catch { /* cancelled */ }
+    try { await navigator.clipboard.writeText(team.code) } catch { /* the note still shows the code */ }
+    setCopied(true); setTimeout(() => setCopied(false), 2200)
   }
   const roleOf = (id: string) => people?.find((x) => x.user_id === id)?.role
 
@@ -177,8 +195,11 @@ function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; 
           <span className="block text-xs text-muted">{t('Team code')}</span>
           <span className="block font-display text-xl tracking-[0.25em]">{team.code}</span>
         </span>
-        <span className="text-sm font-semibold text-red-ink">{copied ? t('Copied') : t('Invite')}</span>
+        <span className="text-sm font-semibold text-red-ink">{t('Invite')}</span>
       </button>
+      <div role="status" aria-live="polite" className={`pointer-events-none fixed inset-x-0 bottom-[calc(112px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 transition-[opacity,transform] duration-200 ${copied ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'}`}>
+        {copied && <span className="rounded-2xl bg-ink px-4 py-2.5 text-sm font-semibold text-bg shadow-lg">{t('Code {code} copied. Send it to your teammates.', { code: team.code })}</span>}
+      </div>
 
       <div role="tablist" className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-surface p-1">
         {(['feed', 'members'] as const).map((k) => (
@@ -192,8 +213,8 @@ function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; 
       {tab === 'feed' ? (
         posts === null ? <FeedSkeleton /> : posts.length ? (
           <ul className="m-0 mt-4 flex list-none flex-col gap-4 p-0">
-            {posts.map((p) => <li key={p.id}><PostCard p={p} mine={p.user_id === myId} coach={roleOf(p.user_id) === 'coach'} urls={urls}
-              onDelete={async () => { if (!confirm(t('Delete this post from the team feed?'))) return; if (await deletePost(p.id, p.photo_path)) setPosts((x) => x?.filter((y) => y.id !== p.id) ?? null) }} /></li>)}
+            {posts.map((p) => <li key={p.id}><PostCard p={p} mine={p.user_id === myId} coach={roleOf(p.user_id) === 'coach'} urls={urls} ratios={view?.ratios ?? {}}
+              onDelete={async () => { if (!confirm(t('Delete this post from the team feed?'))) return; if (await deletePost(p.id, p.photo_path)) setPosts((x) => x.filter((y) => y.id !== p.id)) }} /></li>)}
           </ul>
         ) : <p className="m-0 mt-4 rounded-[20px] bg-surface p-4 text-sm text-muted">{t('Nothing posted yet. Finish a session and post it to the team at Full time.')}</p>
       ) : (
@@ -239,11 +260,12 @@ const when = (iso: string) => {
   return days < 1 ? d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
-function PostCard({ p, mine, coach, urls, onDelete }: { p: Post; mine: boolean; coach: boolean; urls: Record<string, string>; onDelete: () => void }) {
+function PostCard({ p, mine, coach, urls, ratios, onDelete }: { p: Post; mine: boolean; coach: boolean; urls: Record<string, string>; ratios: Ratios; onDelete: () => void }) {
   const [all, setAll] = useState(false)
   const name = p.author ? p.author.display_name || p.author.username : t('Player')
   const stats = p.body?.stats ?? [], log = p.body?.log ?? []
   const shown = all ? log : log.slice(0, 4)
+  const photo = p.photo_path ? urls[p.photo_path] : undefined
   return (
     <article className="rounded-[24px] bg-surface p-3">
       <header className="mb-3 flex items-center gap-3 px-1">
@@ -254,7 +276,8 @@ function PostCard({ p, mine, coach, urls, onDelete }: { p: Post; mine: boolean; 
         </span>
         {mine && <button onClick={onDelete} className="min-h-10 shrink-0 px-2 text-xs font-semibold text-muted">{t('Delete')}</button>}
       </header>
-      <PhotoFace kind={p.kind} photo={p.photo_path ? urls[p.photo_path] : undefined} title={p.title} sub={t('{n} min', { n: p.minutes })} fit="contain" aspect={p.photo_path ? 'aspect-[4/5]' : 'aspect-[16/7]'} />
+      <PhotoFace kind={p.kind} photo={photo} title={p.title} sub={t('{n} min', { n: p.minutes })} aspect="aspect-[16/7]"
+        ratio={photo ? Math.min(16 / 9, Math.max(3 / 4, ratios[photo] ?? 3 / 4)) : undefined} />
       {stats.length > 0 && (
         <dl className={`m-0 mt-3 grid gap-2 text-center ${stats.length === 2 || stats.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
           {stats.map((s) => (

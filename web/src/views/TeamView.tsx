@@ -449,6 +449,12 @@ function FriendProfile({ p, name, onBack }: { p: TeamProfile; name: string; onBa
         <button onClick={onBack} aria-label={t('Back')} className="grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-lg active:scale-95">‹</button>
         <h2 className="m-0 min-w-0 flex-1 truncate font-display text-xl uppercase">{name}</h2>
       </div>
+      {card === undefined ? (
+        // one wait for the whole profile (the teammates part included), not the week first and the rest popping in
+        <div aria-busy="true" aria-label={t('Loading…')} className="mt-4 flex flex-col gap-3">
+          {[0, 1, 2].map((i) => <span key={i} className="block h-24 rounded-2xl bg-surface-2 animate-pulse motion-reduce:animate-none" />)}
+        </div>
+      ) : <>
       <SectionHead title={t('This week')} />
       {week.length ? <WeekChart history={week} /> : <p className="m-0 rounded-2xl bg-surface-2 p-4 text-sm text-muted">{t('No sessions this week yet.')}</p>}
       <SectionHead title={t('Matches')} />
@@ -471,7 +477,8 @@ function FriendProfile({ p, name, onBack }: { p: TeamProfile; name: string; onBa
           })}
         </ul>
       ) : <p className="m-0 rounded-2xl bg-surface-2 p-4 text-sm text-muted">{t('No matches reviewed yet.')}</p>}
-      {card ? <TeammateExtras card={card} /> : card === null && <p className="m-0 mt-4 text-center text-xs text-muted">{t('Teammates see more: rating test results, the full log and body.')}</p>}
+      {card ? <TeammateExtras card={card} /> : <p className="m-0 mt-4 text-center text-xs text-muted">{t('Teammates see more: rating test results, the full log and body.')}</p>}
+      </>}
     </>
   )
 }
