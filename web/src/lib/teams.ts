@@ -4,8 +4,8 @@
 import { supabase } from './supabase'
 import { currentUser } from './sync'
 import { TESTS, type Stat } from './testday'
-import { load, save, type HistoryEntry } from './storage'
-import type { LiftLog } from './lifts'
+import { load, loadHistory, save, type HistoryEntry } from './storage'
+import { bestsFrom, scoreLifts, type LiftLog, type LiftScore } from './lifts'
 import type { Profile } from './profile'
 import type { TeamProfile } from './team'
 
@@ -13,7 +13,9 @@ export type Role = 'coach' | 'player'
 export type Team = { id: string; name: string; code: string; created_by: string | null; role: Role }
 export type Member = { user_id: string; role: Role; profile: TeamProfile | null }
 export type PostStat = { k: 'effort' | 'load' | 'target' | 'corners' | 'dribbles' | 'passes' | 'juggles'; v: string }
-export type PostLine = { n: string; d: string } // exercise (library name) and its sets, e.g. "60×8 · 60×8 · 65×6"
+// exercise (library name) and its sets, e.g. "60×8 · 60×8 · 65×6"; scored on the poster's phone against their own bests:
+// s sets, e effort for that exercise (1–10), i share of their max (0–1), b a new best
+export type PostLine = { n: string; d: string; s?: number; e?: number; i?: number; b?: true }
 export type PostBody = { stats: PostStat[]; log: PostLine[] }
 export type Post = {
   id: string; team_id: string; user_id: string; created_at: string; day: string
@@ -41,7 +43,7 @@ async function me() {
 const sets = (l: LiftLog) => l.sets.filter((s) => s.reps).map((s) => (s.kg ? `${s.kg}×${s.reps}` : `${s.reps}`)).join(' · ')
 export const kindOf = (type?: string): Post['kind'] => (type === 'gym' || type === 'home' || type === 'recovery' ? type : 'football')
 
-export function postBodyOf(h: HistoryEntry): PostBody {
+export function postBodyOf(h: HistoryEntry, scores: LiftScore[] = []): PostBody {
   const stats: PostStat[] = []
   if (h.effort || h.rpe) stats.push({ k: 'effort', v: h.effort ? h.effort.toFixed(1) : String(h.rpe) })
   if (h.load) stats.push({ k: 'load', v: String(h.load) })
@@ -51,7 +53,10 @@ export function postBodyOf(h: HistoryEntry): PostBody {
   if (tl?.dribbles) stats.push({ k: 'dribbles', v: String(tl.dribbles) })
   if (tl?.passes) stats.push({ k: 'passes', v: String(tl.passes) })
   if (tl?.juggles) stats.push({ k: 'juggles', v: String(tl.juggles) })
-  const log = (h.lifts ?? []).filter((l) => l.sets.some((s) => s.reps)).slice(0, 12).map((l) => ({ n: l.name.slice(0, 60), d: sets(l).slice(0, 80) }))
+  const log = (h.lifts ?? []).filter((l) => l.sets.some((s) => s.reps)).slice(0, 12).map((l): PostLine => {
+    const sc = scores.find((x) => x.name === l.name)
+    return { n: l.name.slice(0, 60), d: sets(l).slice(0, 80), ...(sc ? { s: sc.sets, e: Math.round(sc.effort * 10) / 10, i: Math.round(sc.intensity * 100) / 100, ...(sc.best ? { b: true as const } : {}) } : {}) }
+  })
   return { stats: stats.slice(0, 6), log }
 }
 
@@ -147,7 +152,10 @@ export async function postSession(teamIds: string[], h: HistoryEntry, photo?: Bl
       const { error } = await sb.storage.from('photos').upload(path, photo, { contentType: photo.type || 'image/jpeg' })
       if (!error) photo_path = path
     }
-    const row = { user_id: id, day: h.date, kind: kindOf(h.type), title: h.title.slice(0, 60), minutes: Math.max(0, Math.min(600, Math.round(h.minutes))), body: postBodyOf(h), photo_path }
+    // each exercise scored like the training log does, against the sessions before this one
+    const all = loadHistory(), at = all.findIndex((x) => x.id === h.id && x.date === h.date && x.title === h.title)
+    const scores = h.rpe && h.lifts?.length ? scoreLifts(h.lifts, h.rpe, bestsFrom(all.slice(0, at < 0 ? all.length : at), h.bw), h.bw).lifts : []
+    const row = { user_id: id, day: h.date, kind: kindOf(h.type), title: h.title.slice(0, 60), minutes: Math.max(0, Math.min(600, Math.round(h.minutes))), body: postBodyOf(h, scores), photo_path }
     const { error } = await sb.from('team_posts').insert(teamIds.map((team_id) => ({ ...row, team_id })))
     return !error
   } catch { return false }

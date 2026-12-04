@@ -9,7 +9,7 @@ vi.mock('../lib/teams', async (orig) => ({
   ...(await orig<object>()),
   myTeams: async () => [TEAM],
   feed: async () => [{ id: 'p1', team_id: 't1', user_id: 'sam', created_at: new Date().toISOString(), day: '2026-12-03', kind: 'gym', title: 'Upper', minutes: 52, photo_path: null,
-    body: { stats: [{ k: 'effort', v: '7.4' }, { k: 'load', v: '385' }], log: [{ n: 'Bench press', d: '60×8 · 65×6' }] }, author: { username: 'sam', display_name: 'Sam', number: 11, avatar_path: null } }],
+    body: { stats: [{ k: 'effort', v: '7.4' }, { k: 'load', v: '385' }], log: [{ n: 'Bench press', d: '60×8 · 65×6', s: 2, e: 8, i: 0.82, b: true }] }, author: { username: 'sam', display_name: 'Sam', number: 11, avatar_path: null } }],
   members: async () => [{ user_id: ME, role: 'coach', profile: prof(ME, 'Peter', 7) }, { user_id: 'sam', role: 'player', profile: prof('sam', 'Sam', 11) }],
   postPhotoUrls: async () => ({}),
   setRole: vi.fn(async () => true),
@@ -19,12 +19,15 @@ vi.mock('../lib/team', async (orig) => ({ ...(await orig<object>()), avatarUrls:
 const { TeamsPane } = await import('./TeamsPane')
 afterEach(cleanup)
 
-test('a team opens to its feed: the post with its numbers and sets', async () => {
+test('a team opens to its feed: tap the photo for the numbers, Full workout for every set', async () => {
   render(<TeamsPane myId={ME} />)
   fireEvent.click(await screen.findByRole('button', { name: /Sunday FC/ }))
-  expect(await screen.findByText('Upper')).toBeTruthy()
-  expect(screen.getByText('7.4')).toBeTruthy()
-  expect(screen.getByText('60×8 · 65×6')).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: /Upper: tap for the log/ }))
+  expect(await screen.findByText('7.4')).toBeTruthy()
+  expect(screen.getByText('65×6')).toBeTruthy() // the top set on the back
+  fireEvent.click(screen.getByRole('button', { name: 'Full workout' }))
+  expect(await screen.findByText('60×8 · 65×6')).toBeTruthy()
+  expect(screen.getByText('Very hard')).toBeTruthy()
   expect(screen.getByText('ABC234')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull() // someone else's post
 })

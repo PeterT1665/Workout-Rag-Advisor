@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, SectionHead, Toggle } from '../components/ui'
-import { PhotoFace } from '../components/SessionCard'
+import { FlipPhotoCard, PhotoFace } from '../components/SessionCard'
+import { Sheet } from '../components/Sheet'
+import { effortWord } from '../components/LiftSummary'
 import { getProfile, setProfile, useProfile } from '../lib/profile'
 import { avatarUrls, type TeamProfile } from '../lib/team'
 import {
@@ -261,11 +263,11 @@ const when = (iso: string) => {
 }
 
 function PostCard({ p, mine, coach, urls, ratios, onDelete }: { p: Post; mine: boolean; coach: boolean; urls: Record<string, string>; ratios: Ratios; onDelete: () => void }) {
-  const [all, setAll] = useState(false)
+  const [full, setFull] = useState(false)
   const name = p.author ? p.author.display_name || p.author.username : t('Player')
-  const stats = p.body?.stats ?? [], log = p.body?.log ?? []
-  const shown = all ? log : log.slice(0, 4)
   const photo = p.photo_path ? urls[p.photo_path] : undefined
+  // the card's shape: the photo's own (between 3:4 and 4:3, so the back fits its log), or 4:3 without a photo
+  const ratio = photo ? Math.min(4 / 3, Math.max(3 / 4, ratios[photo] ?? 3 / 4)) : 4 / 3
   return (
     <article className="rounded-[24px] bg-surface p-3">
       <header className="mb-3 flex items-center gap-3 px-1">
@@ -276,32 +278,87 @@ function PostCard({ p, mine, coach, urls, ratios, onDelete }: { p: Post; mine: b
         </span>
         {mine && <button onClick={onDelete} className="min-h-10 shrink-0 px-2 text-xs font-semibold text-muted">{t('Delete')}</button>}
       </header>
-      <PhotoFace kind={p.kind} photo={photo} title={p.title} sub={t('{n} min', { n: p.minutes })} aspect="aspect-[16/7]"
-        ratio={photo ? Math.min(16 / 9, Math.max(3 / 4, ratios[photo] ?? 3 / 4)) : undefined} />
-      {stats.length > 0 && (
-        <dl className={`m-0 mt-3 grid gap-2 text-center ${stats.length === 2 || stats.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-          {stats.map((s) => (
-            <div key={s.k} className="rounded-2xl bg-surface-2 px-2 py-2">
-              <dd className="m-0 font-display text-base tabular-nums leading-tight">{s.v}</dd>
-              <dt className="text-[11px] leading-tight text-muted">{STAT_LABEL(s.k)}</dt>
-            </div>
-          ))}
-        </dl>
-      )}
-      {log.length > 0 && (
-        <dl className="m-0 mt-2 px-1">
-          {shown.map((l, i) => (
-            <div key={i} className="flex items-baseline justify-between gap-3 border-b border-ink/10 py-2 last:border-0">
-              <dt className="min-w-0 text-sm">{t(l.n)}</dt>
-              <dd className="m-0 shrink-0 text-sm text-muted tabular-nums">{l.d}</dd>
-            </div>
-          ))}
-          {log.length > 4 && <button onClick={() => setAll(!all)} className="min-h-10 text-sm font-semibold text-red-ink">{all ? t('Show less') : t('All {n} exercises', { n: log.length })}</button>}
-        </dl>
-      )}
+      {/* tap the photo: it turns over to the session's numbers, like a streak calendar card; Full workout opens every exercise */}
+      <FlipPhotoCard label={t(p.title)} ratio={ratio}
+        front={<PhotoFace kind={p.kind} photo={photo} title={t(p.title)} sub={t('{n} min', { n: p.minutes })} ratio={ratio} />}
+        back={<PostBack p={p} onFull={() => setFull(true)} />} />
+      {full && <PostLog p={p} name={name} onClose={() => setFull(false)} />}
     </article>
   )
 }
+
+const statOf = (p: Post, k: PostStat['k']) => p.body?.stats?.find((s) => s.k === k)?.v
+const counts = (p: Post) => (p.body?.stats ?? []).filter((s) => s.k !== 'effort' && s.k !== 'load')
+
+// The back of a post: what a streak card's back shows (title, minutes, effort, load, the first few lines), then Full workout.
+function PostBack({ p, onFull }: { p: Post; onFull: () => void }) {
+  const lines: [string, string][] = [...(p.body?.log ?? []).map((l) => [t(l.n), l.d.split(' · ').pop() ?? ''] as [string, string]), ...counts(p).map((s) => [STAT_LABEL(s.k), s.v] as [string, string])]
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <p className="m-0 line-clamp-2 font-display text-[15px] uppercase leading-tight">{t(p.title)}</p>
+      <dl className="m-0 mt-2.5 grid grid-cols-3 divide-x divide-white/10 rounded-[12px] bg-white/[.06] py-1.5 text-center">
+        {[[t('Minutes'), String(p.minutes)], [t('Effort'), statOf(p, 'effort') ?? '–'], [t('Load'), statOf(p, 'load') ?? '–']].map(([k, v]) => (
+          <div key={k}><dd className="m-0 font-display text-base tabular-nums leading-tight">{v}</dd><dt className="text-[10px] text-white/55">{k}</dt></div>
+        ))}
+      </dl>
+      <dl className="m-0 mt-2 flex min-h-0 flex-1 flex-col overflow-hidden">
+        {lines.slice(0, 4).map(([k, v], i) => (
+          <div key={i} className="flex items-baseline justify-between gap-2 border-b border-white/10 py-1.5">
+            <dt className="min-w-0 truncate text-xs text-white/65">{k}</dt>
+            <dd className="m-0 shrink-0 text-xs font-semibold tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <button onClick={(e) => { e.stopPropagation(); onFull() }} className="mt-2 min-h-11 shrink-0 rounded-full bg-[var(--red)] font-display text-xs uppercase tracking-wide text-white active:scale-95">{t('Full workout')}</button>
+    </div>
+  )
+}
+
+// Full workout: every exercise with its sets and how hard it was, like a session in your own training log.
+function PostLog({ p, name, onClose }: { p: Post; name: string; onClose: () => void }) {
+  const log = p.body?.log ?? [], c = counts(p)
+  return (
+    <Sheet label={t(p.title)} onClose={onClose}>
+      <p className="m-0 text-sm text-muted">{name} · {shortDate(p.day)}</p>
+      <h2 className="m-0 mt-1 font-display text-2xl uppercase leading-tight">{t(p.title)}</h2>
+      <dl className="m-0 mt-4 grid grid-cols-3 divide-x divide-white/10 rounded-[18px] bg-surface-2 py-3">
+        {[[t('Minutes'), String(p.minutes)], [t('Effort'), statOf(p, 'effort') ?? '–'], [t('Load'), statOf(p, 'load') ?? '–']].map(([k, v]) => (
+          <div key={k} className="px-4"><dd className="m-0 font-display text-2xl tabular-nums">{v}</dd><dt className="mt-0.5 text-xs text-muted">{k}</dt></div>
+        ))}
+      </dl>
+      {log.length > 0 && (
+        <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
+          {log.map((l, i) => (
+            <li key={i} className="flex items-center gap-3 rounded-[16px] bg-surface-2 px-4 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-semibold">{t(l.n)}</span>
+                  {l.b && <span className="shrink-0 rounded-full bg-[var(--red)] px-2 py-0.5 text-[11px] font-bold uppercase text-white">{t('New best')}</span>}
+                </span>
+                <span className="block text-sm text-muted tabular-nums">{l.d}</span>
+                {l.i ? <span className="block text-xs text-muted">{t('{p}% of their max', { p: Math.round(l.i * 100) })}</span> : null}
+              </span>
+              {l.e ? (
+                <span className="shrink-0 text-right">
+                  <span className="block font-display text-xl leading-none tabular-nums">{l.e.toFixed(1)}</span>
+                  <span className="text-xs text-muted">{effortWord(l.e)}</span>
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {c.length > 0 && (
+        <ul className="m-0 mt-4 grid list-none grid-cols-3 gap-2 p-0 text-center">
+          {c.map((s) => <li key={s.k} className="rounded-2xl bg-surface-2 px-2 py-2.5"><span className="block font-display text-lg tabular-nums leading-tight">{s.v}</span><span className="block text-[11px] text-muted">{STAT_LABEL(s.k)}</span></li>)}
+        </ul>
+      )}
+      {!log.length && !c.length && <p className="m-0 mt-4 text-sm text-muted">{t('No sets or counts were logged for this session.')}</p>}
+      <Button block variant="ghost" className="mt-4" onClick={onClose}>{t('Close')}</Button>
+    </Sheet>
+  )
+}
+const shortDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }) }
 
 function FeedSkeleton() {
   return (

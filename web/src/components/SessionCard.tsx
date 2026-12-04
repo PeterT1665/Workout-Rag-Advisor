@@ -36,7 +36,7 @@ export function PhotoFace({ kind, photo, title, sub, dim = false, fit = 'cover',
 
 // The same card, tap either side to turn it over: the front is the photo, the back the session's log. It turns edge-on,
 // swaps sides, then turns back (no 3D back faces: iPhone Safari lets the front show through while it turns).
-export function FlipPhotoCard({ front, back, label, aspect = 'aspect-square' }: { front: ReactNode; back: ReactNode; label: string; aspect?: string }) {
+export function FlipPhotoCard({ front, back, label, aspect = 'aspect-square', ratio }: { front: ReactNode; back: ReactNode; label: string; aspect?: string; ratio?: number }) {
   const [over, setOver] = useState(false)
   const [scope, animate] = useAnimate()
   const reduce = useReducedMotion()
@@ -55,7 +55,7 @@ export function FlipPhotoCard({ front, back, label, aspect = 'aspect-square' }: 
         aria-label={over ? t('Turn back to the photo') : t('{title}: tap for the log', { title: label })}
         className="cursor-pointer touch-manipulation select-none [-webkit-tap-highlight-color:transparent]">
         {over
-          ? <div className={`relative ${aspect} w-full overflow-hidden rounded-[22px] bg-[#2a2625] text-left text-white`}><div className="absolute inset-0 flex flex-col p-3.5">{back}</div></div>
+          ? <div className={`relative ${ratio ? '' : aspect} w-full overflow-hidden rounded-[22px] bg-[#2a2625] text-left text-white`} style={ratio ? { aspectRatio: String(ratio) } : undefined}><div className="absolute inset-0 flex flex-col p-3.5">{back}</div></div>
           : front}
       </div>
     </div>
