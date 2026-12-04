@@ -192,6 +192,17 @@ export async function signOut() {
 // a new email uploaded it into the new account (field note 89).
 export const dataOwner = (): string | null => { try { return JSON.parse(localStorage.getItem('sync:owner') ?? 'null') } catch { return null } }
 export const setDataOwner = (id: string) => { try { localStorage.setItem('sync:owner', JSON.stringify(id)) } catch { /* ignore */ } }
-// Data an account must not take over: the sample player, or another account's leftovers.
-export const foreignData = (owner: string | null, me: string | null, sample: boolean, hasProfile: boolean) =>
-  !hasProfile || sample || (!!owner && owner !== me)
+// Data an account must not take over: the sample player, another account's leftovers, or (data saved before
+// sync:owner existed) data that was synced to some account, arriving in an account that has nothing yet. A guest's
+// own player was never synced (no sync:meta), so a guest who signs up keeps it.
+export const foreignData = (owner: string | null, me: string | null, sample: boolean, hasProfile: boolean, wasSynced = false, accountEmpty = false) =>
+  !hasProfile || sample || (!!owner && owner !== me) || (!owner && wasSynced && accountEmpty)
+export const wasSynced = () => { try { return localStorage.getItem('sync:meta') !== null } catch { return false } }
+// True only when the account surely has no saved data yet (a slow or failed check says false: nothing is cleared).
+export async function accountEmpty(): Promise<boolean> {
+  try {
+    const sb = await supabase()
+    const q = sb.from('user_state').select('key').limit(1).then(({ data, error }) => !error && Array.isArray(data) && data.length === 0)
+    return await Promise.race([q, new Promise<boolean>((r) => setTimeout(() => r(false), 3000))])
+  } catch { return false }
+}

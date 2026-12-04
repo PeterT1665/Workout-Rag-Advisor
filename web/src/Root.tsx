@@ -4,7 +4,7 @@ import { Login, SetPassword } from './views/Login'
 import { Onboarding } from './views/Onboarding'
 import { NextSteps } from './views/NextSteps'
 import { canInstall } from './lib/install'
-import { clearLocalData, currentUser, dataOwner, foreignData, pull, setDataOwner, signOut, startSync } from './lib/sync'
+import { clearLocalData, currentUser, accountEmpty, dataOwner, foreignData, pull, wasSynced, setDataOwner, signOut, startSync } from './lib/sync'
 import { clearPhotos, syncPhotos } from './lib/photos'
 import { clearDayPhotos, syncDayPhotos } from './lib/dayPhotos'
 import { accountsEnabled, arrivedToSetPassword } from './lib/supabase'
@@ -51,7 +51,8 @@ function Main() {
     // A guest's own player (made on this phone, never signed in) is kept and uploaded.
     const me = await currentUser()
     const p = hasProfile() ? getProfile() : null
-    if (foreignData(dataOwner(), me?.id ?? null, !!p?.sample, !!p)) { clearLocalData(); await clearPhotos(); await clearDayPhotos(); reloadProfile() }
+    const legacy = !dataOwner() && wasSynced() // saved before the phone recorded whose data it is
+    if (foreignData(dataOwner(), me?.id ?? null, !!p?.sample, !!p, legacy, legacy && !!me && await accountEmpty())) { clearLocalData(); await clearPhotos(); await clearDayPhotos(); reloadProfile() }
     if (me) setDataOwner(me.id)
     startSync()
     await Promise.race([pull(), new Promise((r) => setTimeout(r, 2500))]) // don't block on a slow network

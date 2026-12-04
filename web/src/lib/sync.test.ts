@@ -122,5 +122,11 @@ describe('which data an account takes over', () => {
     expect(foreignData('old', 'new', false, true)).toBe(true) // a lapsed login's data, new email: the bug in note 89
     expect(foreignData(null, 'new', true, true)).toBe(true)
     expect(foreignData(null, 'new', false, false)).toBe(true)
+    // data from before sync:owner, synced to some account: a new, empty account must not take it (note 90)
+    expect(foreignData(null, 'new', false, true, true, true)).toBe(true)
+    // the same, in an account that has data: it is that phone's own account, as before the update
+    expect(foreignData(null, 'me', false, true, true, false)).toBe(false)
+    // a guest's own player (never synced) going into a new account: kept
+    expect(foreignData(null, 'new', false, true, false, true)).toBe(false)
   })
 })
