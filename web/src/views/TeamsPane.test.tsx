@@ -13,6 +13,8 @@ vi.mock('../lib/teams', async (orig) => ({
   members: async () => [{ user_id: ME, role: 'coach', profile: prof(ME, 'Peter', 7) }, { user_id: 'sam', role: 'player', profile: prof('sam', 'Sam', 11) }],
   postPhotoUrls: async () => ({}),
   setRole: vi.fn(async () => true),
+  removeMember: vi.fn(async () => true),
+  newCode: vi.fn(async () => 'XYZ789'),
 }))
 vi.mock('../lib/team', async (orig) => ({ ...(await orig<object>()), avatarUrls: async () => ({}) }))
 
@@ -41,4 +43,17 @@ test('members: coaches first; the creator can make a player a coach', async () =
   expect(names[0]).toMatch(/Peter/)
   fireEvent.click(screen.getByRole('button', { name: 'Make coach' }))
   expect(setRole).toHaveBeenCalledWith('t1', 'sam', 'coach')
+})
+
+test('a coach removes a player (not themselves) and gets a new code', async () => {
+  const { removeMember } = await import('../lib/teams')
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<TeamsPane myId={ME} />)
+  fireEvent.click(await screen.findByRole('button', { name: /Sunday FC/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'New code' }))
+  expect(await screen.findByText('XYZ789')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: /Members/ }))
+  expect(screen.queryByRole('button', { name: /Remove Peter/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Sam from the team' }))
+  expect(removeMember).toHaveBeenCalledWith('t1', 'sam')
 })

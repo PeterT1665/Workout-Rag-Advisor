@@ -6,7 +6,7 @@ import { effortWord } from '../components/LiftSummary'
 import { getProfile, setProfile, useProfile } from '../lib/profile'
 import { avatarUrls, type TeamProfile } from '../lib/team'
 import {
-  CODE, cleanCode, createTeam, deletePost, feed, joinTeam, leaveTeam, members, myTeams, postPhotoUrls, cachedTeams, keepTeams, publishTeamCard, setRole, teamCardOf,
+  CODE, cleanCode, createTeam, deletePost, feed, joinTeam, leaveTeam, members, myTeams, newCode, removeMember, postPhotoUrls, cachedTeams, keepTeams, publishTeamCard, setRole, teamCardOf,
   type Member, type Post, type PostStat, type Team,
 } from '../lib/teams'
 import { Avatar, FriendSheet } from './TeamView'
@@ -14,7 +14,8 @@ import { loadHistory } from '../lib/storage'
 import { locale, t } from '../i18n'
 
 // Teams (Batch C): your teams, create one (name; you're the coach or a player) or join with a code. A team opens to its
-// feed (sessions people posted at Full time) and its members (coaches first; the creator can make someone a coach).
+// feed (sessions people posted at Full time) and its members (coaches first; the creator can make someone a coach;
+// coaches remove players and get a new code).
 
 export function TeamsPane({ myId }: { myId: string }) {
   const [list, setList] = useState<Team[]>(cachedTeams)
@@ -160,7 +161,8 @@ function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; 
   const posts = view?.posts ?? null, people = view?.people ?? null, urls = view?.urls ?? {}
   const setPosts = (f: (p: Post[]) => Post[]) => setView((v) => (v ? { ...v, posts: f(v.posts) } : v))
   const [openP, setOpenP] = useState<TeamProfile | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [code, setCode] = useState(team.code)
   const creator = team.created_by === myId
   const meProfile = useProfile()
 
@@ -179,12 +181,26 @@ function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; 
   }, [team.id])
   useEffect(() => { void refresh() }, [refresh]) // eslint-disable-line react-hooks/set-state-in-effect
 
+  const say = (s: string) => { setNote(s); setTimeout(() => setNote((n) => (n === s ? null : n)), 2600) }
   // Invite: the code goes on the clipboard, a small note says so (no share sheet)
   const share = async () => {
-    try { await navigator.clipboard.writeText(team.code) } catch { /* the note still shows the code */ }
-    setCopied(true); setTimeout(() => setCopied(false), 2200)
+    try { await navigator.clipboard.writeText(code) } catch { /* the note still shows the code */ }
+    say(t('Code {code} copied. Send it to your teammates.', { code }))
   }
   const roleOf = (id: string) => people?.find((x) => x.user_id === id)?.role
+  const coach = (roleOf(myId) ?? team.role) === 'coach'
+  // a coach removes players; the creator removes coaches too; nobody removes the creator
+  const canRemove = (m: Member) => m.user_id !== myId && m.user_id !== team.created_by && (creator || (coach && m.role === 'player'))
+  const fresh = async () => {
+    if (!confirm(t('Get a new team code? The old one stops working, so only people you send the new one to can join.'))) return
+    const c = await newCode(team.id)
+    if (c) { setCode(c); say(t('New code: {code}. The old one no longer works.', { code: c })) } else say(t("Couldn't save. Check your connection."))
+  }
+  const remove = async (m: Member, name: string) => {
+    if (!confirm(t('Remove {name} from {team}? Their posts leave the team feed.', { name, team: team.name }))) return
+    if (await removeMember(team.id, m.user_id)) { setView((v) => (v ? { ...v, people: v.people.filter((x) => x.user_id !== m.user_id), posts: v.posts.filter((x) => x.user_id !== m.user_id) } : v)); void refresh() }
+    else say(t("Couldn't save. Check your connection."))
+  }
 
   return (
     <>
@@ -192,15 +208,16 @@ function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; 
         <button onClick={onBack} aria-label={t('Back')} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-lg active:scale-95">‹</button>
         <h2 className="m-0 min-w-0 flex-1 truncate font-display text-xl uppercase">{team.name}</h2>
       </div>
-      <button onClick={share} className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-[20px] bg-surface px-4 text-left active:scale-[0.99]">
-        <span className="min-w-0 flex-1">
+      <div className="mt-3 flex min-h-14 items-center gap-1 rounded-[20px] bg-surface pr-1.5 pl-4">
+        <button onClick={share} tabIndex={-1} aria-hidden="true" className="min-h-14 min-w-0 flex-1 text-left active:scale-[0.99]">
           <span className="block text-xs text-muted">{t('Team code')}</span>
-          <span className="block font-display text-xl tracking-[0.25em]">{team.code}</span>
-        </span>
-        <span className="text-sm font-semibold text-red-ink">{t('Invite')}</span>
-      </button>
-      <div role="status" aria-live="polite" className={`pointer-events-none fixed inset-x-0 bottom-[calc(112px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 transition-[opacity,transform] duration-200 ${copied ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'}`}>
-        {copied && <span className="rounded-2xl bg-ink px-4 py-2.5 text-sm font-semibold text-bg shadow-lg">{t('Code {code} copied. Send it to your teammates.', { code: team.code })}</span>}
+          <span className="block font-display text-xl tracking-[0.25em]">{code}</span>
+        </button>
+        {coach && <button onClick={fresh} className="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-muted">{t('New code')}</button>}
+        <button onClick={share} className="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-red-ink">{t('Invite')}</button>
+      </div>
+      <div role="status" aria-live="polite" className={`pointer-events-none fixed inset-x-0 bottom-[calc(112px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 transition-[opacity,transform] duration-200 ${note ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'}`}>
+        {note && <span className="rounded-2xl bg-ink px-4 py-2.5 text-center text-sm font-semibold text-bg shadow-lg">{note}</span>}
       </div>
 
       <div role="tablist" className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-surface p-1">
@@ -237,6 +254,10 @@ function TeamScreen({ team, myId, onBack, onLeft }: { team: Team; myId: string; 
                   {creator && !you && (
                     <button onClick={async () => { if (await setRole(team.id, m.user_id, m.role === 'coach' ? 'player' : 'coach')) void refresh() }}
                       className="min-h-10 shrink-0 rounded-full bg-surface px-3 text-xs font-semibold">{m.role === 'coach' ? t('Make player') : t('Make coach')}</button>
+                  )}
+                  {canRemove(m) && (
+                    <button onClick={() => remove(m, name)} aria-label={t('Remove {name} from the team', { name })}
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-muted active:scale-90">×</button>
                   )}
                 </li>
               )

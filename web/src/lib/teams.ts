@@ -123,6 +123,24 @@ export async function setRole(teamId: string, userId: string, role: Role): Promi
   } catch { return false }
 }
 
+// Coaches: remove a player (the creator can remove coaches too; nobody removes the creator). Their posts leave the feed.
+export async function removeMember(teamId: string, userId: string): Promise<boolean> {
+  try {
+    const sb = await supabase()
+    const { data } = await sb.rpc('remove_team_member', { p_team: teamId, p_user: userId })
+    return data === true
+  } catch { return false }
+}
+
+// Coaches: a new code for the team; the old one stops working at once. Null when it didn't happen.
+export async function newCode(teamId: string): Promise<string | null> {
+  try {
+    const sb = await supabase()
+    const { data } = await sb.rpc('new_team_code', { p_team: teamId })
+    return typeof data === 'string' && CODE.test(data) ? data : null
+  } catch { return null }
+}
+
 export async function members(teamId: string): Promise<Member[]> {
   const sb = await supabase()
   const { data, error } = await sb.from('team_members').select('user_id, role, profile:profiles(*)').eq('team_id', teamId)
